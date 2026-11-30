@@ -1,5 +1,5 @@
 /* 운영자 E2E: 지표 띠·새 시뮬레이션·확정 창(e2e.js). 시안 "현재 시뮬레이터 + 지표 띠" 기준. */
-.app:not(.sim-active) #metricStrip,.app:not(.sim-active) #newRunButton{display:none!important}
+.app:not(.sim-active) #metricStrip,.app:not(.sim-active) #newRunButton,.app:not(.sim-active) #citizenButton{display:none!important}
 .chip-run{border-color:#2f3a7a;color:#2f3a7a}
 .metric-strip{--ms-teal:#2b8f7c;--ms-navy:#2f3a7a;display:grid;grid-template-columns:minmax(285px,1fr) repeat(2,minmax(170px,1.22fr)) repeat(2,minmax(150px,.97fr)) minmax(225px,.7fr);gap:14px;align-items:stretch;
   padding:12px 20px;background:#eef1f6;border-bottom:1px solid #e1e6ee;position:relative;min-height:108px}
@@ -89,3 +89,6 @@
 
 /* 왼쪽 설정: 운행 조건 접이식 제거 */
 #operationAccordion{display:none!important}
+
+#citizenButton{text-decoration:none;display:inline-flex;align-items:center}
+#citizenButton[hidden]{display:none!important}

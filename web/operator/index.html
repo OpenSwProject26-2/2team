@@ -4,7 +4,7 @@
 <link href="/vendor/maplibre-gl.css" rel="stylesheet">
 <link href="/lab-panel/pareto_panel.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2294%22%20height%3D%2294%22%20rx%3D%2222%22%20fill%3D%22%23fff%22%20stroke%3D%22%23111%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M27%2063V37L50%2024L73%2037V63L50%2076Z%22%20fill%3D%22none%22%20stroke%3D%22%231b9a8a%22%20stroke-width%3D%226.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2224%22%20r%3D%225.5%22%20fill%3D%22%237b52b5%22%2F%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2237%22%20r%3D%225.5%22%20fill%3D%22%23dc3a3f%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2237%22%20r%3D%225.5%22%20fill%3D%22%23dc3a3f%22%2F%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2263%22%20r%3D%225.5%22%20fill%3D%22%237b52b5%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2276%22%20r%3D%227%22%20fill%3D%22%23fff%22%20stroke%3D%22%2326357f%22%20stroke-width%3D%225.5%22%2F%3E%3C%2Fsvg%3E">
-<link href="/e2e.css?v=20261130-5" rel="stylesheet">
+<link href="/e2e.css?v=20261130-6" rel="stylesheet">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>파업 대응 운영 대시보드 | 실제 지도·합성 데이터</title>
@@ -190,7 +190,7 @@
   <header class="top">
   <div class="brand"><div class="mark"><svg width="36" height="36" viewBox="14 14 72 72" aria-hidden="true"><path d="M27 63V37L50 24L73 37V63L50 76Z" fill="none" stroke="#1b9a8a" stroke-width="6.5" stroke-linejoin="round"/><circle cx="50" cy="24" r="5.5" fill="#7b52b5"/><circle cx="27" cy="37" r="5.5" fill="#dc3a3f"/><circle cx="73" cy="37" r="5.5" fill="#dc3a3f"/><circle cx="27" cy="63" r="5.5" fill="#7b52b5"/><circle cx="50" cy="76" r="7" fill="#fff" stroke="#26357f" stroke-width="5.5"/></svg></div><div><h1>버스 파업 대응 시뮬레이션</h1><div class="brand-sub">교통 운영 대시보드</div></div></div>
   <section class="panel" id="districtControls" aria-label="자치구 교통망 필터"><label class="district-field">지역<input id="districtSearch" type="search" placeholder="구 이름 검색" aria-label="자치구 검색"><select id="districtSelect"><option value="all">서울 전체</option></select></label><label class="district-field district-extent">지도 범위<select id="districtExtent"><option value="full">교차 노선 전체 보기</option><option value="inside">구 내부 구간만 보기</option></select></label><span class="district-note" id="districtStatus">A GTFS를 선택하면 실제 경계로 교통망을 필터링합니다.</span></section>
-  <div class="right-head"><button class="chip" id="simModeButton" type="button" aria-pressed="false">시뮬레이션 결과 화면 보기</button><button class="chip" id="compareToggle" type="button" aria-expanded="false" aria-controls="comparisonFloat">설정 변경</button><button class="chip chip-run" id="newRunButton" type="button">＋ 새 시뮬레이션</button><button class="chip" id="resetAll">↻ 초기화</button><span class="chip" id="dataSourceChip">● 합성 DEMO <b>2026.11.13</b></span></div>
+  <div class="right-head"><button class="chip" id="simModeButton" type="button" aria-pressed="false">시뮬레이션 결과 화면 보기</button><button class="chip" id="compareToggle" type="button" aria-expanded="false" aria-controls="comparisonFloat">설정 변경</button><button class="chip chip-run" id="newRunButton" type="button">＋ 새 시뮬레이션</button><a class="chip chip-run" id="citizenButton" hidden>시민 경로 안내 →</a><button class="chip" id="resetAll">↻ 초기화</button><span class="chip" id="dataSourceChip">● 합성 DEMO <b>2026.11.13</b></span></div>
  </header>
  <section id="metricStrip" class="metric-strip ms-empty" aria-label="곡선에서 고른 안의 주·보조 지표">
   <div class="ms-pick"><small>곡선에서 고른 안 <select id="msRun" aria-label="곡선 출처(실행 결과)" disabled><option value="">—</option></select></small><strong id="msName">곡선에서 점을 고르세요</strong><span id="msSub">—</span></div>
@@ -284,6 +284,6 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="/app.js"></script>
-<script type="module" src="/e2e.js?v=20261130-5"></script>
+<script type="module" src="/e2e.js?v=20261130-6"></script>
 </body>
 </html>

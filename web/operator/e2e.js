@@ -278,6 +278,14 @@ function toast(text) { const t = $('toast'); if (!t) return; t.textContent = tex
 async function init() {
   dragScroll($('msProgress'));
   st.cfg = await api('/api/d/runs/config').catch(() => null);
+  // 머리의 "시민 경로 안내" 단추: 같은 창에서 시민 화면으로 넘어가고, 시민 화면의 "시뮬레이션으로 돌아가기"로 지금 화면에 돌아온다
+  const czBtn = $('citizenButton');
+  if (czBtn) {
+    const ui = () => st.citizen?.ui || st.cfg?.citizen_ui || '';
+    czBtn.hidden = !ui();
+    czBtn.href = citizenHref(ui());
+    czBtn.addEventListener('click', () => { czBtn.href = citizenHref(ui()); });   // 누를 때 지금 주소(구·실행)를 돌아올 곳으로
+  }
   $('newRunButton').onclick = openRunDialog;
   $('newRunButton').title = st.cfg?.status === 'available' ? '입력 → 데이터 자동 조립 → 파이프라인 실행' : '실행 결과 폴더 미설정(연결 안 됨)';
   $('msConfirm').onclick = openConfirm;
