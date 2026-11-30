@@ -208,10 +208,11 @@ class RunManager:
         if pre is None or not (pre / "pareto.json").is_file():
             raise DataError("DATA_INCOMPLETE", "미리 계산된 결과(요인 실험)가 없습니다. '새로 돌리기'를 고르세요.")
         doc = _read(pre / "pareto.json") or {}
-        want = (inp["fleet"], float(inp["strike"]["ratio"]), inp["eval_days"])
-        have = (doc.get("fleet"), float(doc.get("strike", 0)), sorted(doc.get("eval_days", [])))
+        want = (inp["fleet"], float(inp["strike"]["ratio"]))
+        have = (doc.get("fleet"), float(doc.get("strike", 0)))
         if want != have:
-            raise DataError("INPUT_INVALID", f"미리 계산된 결과는 {have[0]}대·파업 {have[1]}·평가 {','.join(have[2])} 조건만 있습니다.")
+            raise DataError("INPUT_INVALID", f"미리 계산된 결과는 {have[0]}대·파업 {have[1]} 조건만 있습니다.")
+        inp = {**inp, "eval_days": sorted(doc.get("eval_days", []))}   # 평가 날짜는 미리 계산된 결과를 따른다(다시 계산하지 않음)
         job_hash = hashlib.sha256(json.dumps(["precomputed", str(pre), (pre / "pareto.json").stat().st_mtime_ns]).encode()).hexdigest()
         with self.lock:
             for d, j in self._jobs():
@@ -223,7 +224,9 @@ class RunManager:
             rc = _read(pre / "run_config.json") or {}
             job = {"schema": "busstrike.d_run/1", "run_id": run_id, "gu": inp["gu"], "input": inp, "job_hash": job_hash,
                    "input_hash": None, "created_at": now(), "out_dir": str(pre), "precomputed": True,
-                   "note": "미리 계산된 결과(요인 실험). 다시 계산하지 않음. 이 결과는 역 색인에 테스트 주간 흐름을 넣던 옛 방식으로 만들어졌다",
+                   "note": ("미리 계산된 결과. 다시 계산하지 않음. 평가 " + ",".join(sorted(doc.get("eval_days", []))) + (
+                       ". 이 결과는 역 색인에 테스트 주간 흐름을 넣던 옛 방식으로 만들어졌다" if rc.get("test_flows", True) else
+                       ". 실험 주간 자료만 사용(test_flows=False)")),
                    "code_commit": (rc.get("created") or {}).get("code")}
             write_json(d / "job.json", job)
             write_json(d / "status.json", {"state": "done", "stage": "done", "stage_label": "완료(미리 계산된 결과)",
@@ -275,18 +278,28 @@ class RunManager:
                 except OSError:
                     pass
                 try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    pass
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:            # 생성 스레드·하위 프로세스가 SIGTERM에도 안 끝나면 강제 종료
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                        proc.wait(timeout=5)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
             elif s.get("state") != "queued" and _alive(pid, run_id):   # 서버 재시작 뒤 이어 지켜보던 프로세스
                 try:
                     os.killpg(os.getpgid(int(pid)), signal.SIGTERM)
                 except OSError:
                     pass
-                for _ in range(50):
+                for _ in range(100):
                     if not _alive(pid, run_id):
                         break
                     time.sleep(0.1)
+                if _alive(pid, run_id):                      # SIGTERM에도 안 끝나면 강제 종료
+                    try:
+                        os.killpg(os.getpgid(int(pid)), signal.SIGKILL)
+                    except OSError:
+                        pass
+                    time.sleep(0.5)
             s = self._status(d)
             if s.get("state") not in ("cancelled", "done", "failed"):
                 self._set(d, state="cancelled", stage="cancelled", stage_label="취소", ended_at=now(), pid=None,
