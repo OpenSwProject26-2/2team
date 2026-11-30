@@ -98,6 +98,19 @@ function pickRun(runId) {
   window.ppRun = r?.has_pareto ? st.run : '';
   window.dispatchEvent(new CustomEvent('pp:reload'));
 }
+// 진행 상자(단계·지난/남은 시간·로그)가 지표 띠 높이보다 길면 잘린다 → 휠·스크롤 막대·마우스 위아래 끌기로 볼 수 있게
+function dragScroll(el) {
+  let y0 = 0, top0 = 0, id = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button,a,select,input') || el.scrollHeight <= el.clientHeight) return;
+    id = e.pointerId; y0 = e.clientY; top0 = el.scrollTop;
+    el.setPointerCapture(id); el.classList.add('pg-dragging');
+  });
+  el.addEventListener('pointermove', e => { if (e.pointerId === id) el.scrollTop = top0 - (e.clientY - y0); });
+  const end = e => { if (e.pointerId !== id) return; id = null; el.classList.remove('pg-dragging'); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
 function hideProgress() { $('msProgress').hidden = true; $('metricStrip').classList.remove('ms-running'); }
 async function showProgress(r) {
   $('msProgress').hidden = false;
@@ -122,7 +135,7 @@ async function showProgress(r) {
   const fail = r.state === 'failed' || r.state === 'cancelled';
   $('msPgEta').textContent = r.state === 'done' ? '완료' : fail ? (r.state === 'failed' ? `실패: ${r.error || ''}` : '취소됨') :
     `${Math.round((r.progress || 0) * 100)}% · 지난 시간 ${mins(r.elapsed_s)} · 남은 시간 ${mins(r.eta_s)}`;
-  $('msPgLog').textContent = (r.log_tail || []).slice(-2).join('\n');
+  $('msPgLog').textContent = (r.log_tail || []).slice(-8).join('\n');
   $('msPgCancel').hidden = fail || r.state === 'done';
   $('msPgCancel').onclick = async () => { $('msPgCancel').disabled = true; await api(`/api/d/runs/${encodeURIComponent(r.run_id)}/cancel`, {}).catch(() => null); $('msPgCancel').disabled = false; showProgress(r); };
   $('msPgRetry').hidden = !fail;
@@ -250,6 +263,7 @@ function toast(text) { const t = $('toast'); if (!t) return; t.textContent = tex
 
 // ---------------------------------------------------------------- 시작
 async function init() {
+  dragScroll($('msProgress'));
   st.cfg = await api('/api/d/runs/config').catch(() => null);
   $('newRunButton').onclick = openRunDialog;
   $('newRunButton').title = st.cfg?.status === 'available' ? '입력 → 데이터 자동 조립 → 파이프라인 실행' : '실행 결과 폴더 미설정(연결 안 됨)';
