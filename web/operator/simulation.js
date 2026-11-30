@@ -834,7 +834,7 @@ export async function initSimulationMode({map,maplibregl,getBaseMode:mode,setDis
   if(map){map.on('idle',()=>{if(sim.active&&!map.getSource('sim-demand')){ensureMapSource();updateLabBoundary();}});}
   sim.options=await read('/api/d/simulation/options');
   [sim.districts,sim.districtGeojson]=await Promise.all([read('/api/d/districts').catch(()=>null),read('/data/districts_all.geojson').catch(()=>null)]);
-  options('sim-region',[['all','서울 전체'],...(sim.districts?.districts||sim.options.regions).map(r=>[r.id,r.name])]);
+  options('sim-region',[['all','서울 전체'],...[...(sim.districts?.districts||sim.options.regions)].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko')).map(r=>[r.id,r.name])]);
   options('sim-hour',[['all','전체 (06:00~10:00)'],...[6,7,8,9].map(h=>[String(h).padStart(2,'0'),`${String(h).padStart(2,'0')}:00~${String(h+1).padStart(2,'0')}:00`])]);
   syncFleet();syncDates();
   const compare=byId('comparisonFloat'),toggle=byId('compareToggle');

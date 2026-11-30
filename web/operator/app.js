@@ -858,7 +858,7 @@ bindUI();
 // 서울 전체 관측 자료(/api/d/dashboard·network·real-demand?district=all, 서울 비율 개요)는 기다리지 않는다.
 const startRegion=new URLSearchParams(location.search).get('region')||'guro';
 state.district=startRegion;state.extent=startRegion==='all'?'full':'inside';$('#districtExtent').value=state.extent;
-try {const districtData=await get('/api/d/districts');for(const d of districtData.districts){const option=document.createElement('option');option.value=d.id;option.textContent=d.name;$('#districtSelect').append(option);}}catch(error){$('#districtStatus').textContent=`경계 자료 미연결: ${error.message}`;}
+try {const districtData=await get('/api/d/districts');for(const d of [...districtData.districts].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko'))){const option=document.createElement('option');option.value=d.id;option.textContent=d.name;$('#districtSelect').append(option);}}catch(error){$('#districtStatus').textContent=`경계 자료 미연결: ${error.message}`;}
 if([...$('#districtSelect').options].some(o=>o.value===state.district))$('#districtSelect').value=state.district;else{state.district='all';state.extent='full';$('#districtExtent').value='full';}
 try {const sources=await get('/api/d/sources');if(sources.A?.status==='ready'||sources.reference?.status==='ready'){state.mode='real';state.listmode='all';state.observedMode=true;$('#observedToggle').checked=true;}}catch { /* DEMO는 별도로 계속 표시한다. */ }
 await initMap();

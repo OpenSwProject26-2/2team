@@ -166,7 +166,7 @@ function openRunDialog() {
   const c = st.cfg, dlg = $('runDialog');
   if (!c || c.status !== 'available') { toast('실행 결과 폴더가 설정되지 않아 실행할 수 없습니다(config/local_paths.toml)'); return; }
   const region = regionNow() || 'guro';
-  $('rdGu').innerHTML = c.gus.map(g => `<option value="${g.id}" ${g.enabled ? '' : 'disabled'}>${esc(guName(g.id))}${g.enabled ? '' : ' — 입력 자료 없음'}</option>`).join('');
+  $('rdGu').innerHTML = [...c.gus].sort((a, b) => guName(a.id).localeCompare(guName(b.id), 'ko')).map(g => `<option value="${g.id}" ${g.enabled ? '' : 'disabled'}>${esc(guName(g.id))}${g.enabled ? '' : ' — 입력 자료 없음'}</option>`).join('');
   $('rdGu').value = c.gus.find(g => g.id === region && g.enabled) ? region : (c.gus.find(g => g.enabled)?.id || '');
   const g = c.gus.find(x => x.id === $('rdGu').value);
   $('rdFleet').value = g?.default_fleet || '';
