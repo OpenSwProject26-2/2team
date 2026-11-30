@@ -225,12 +225,6 @@ function renderComparison(){
     (data.strike_best.transfers-data.normal_best.transfers>=0?"+":"")+(data.strike_best.transfers-data.normal_best.transfers)+"회":"비교 불가";
   box.append(text("strong","일반 "+minutes(data.normal_best)+" → 파업 "+minutes(data.strike_best)+" · 시간 "+delta));
   box.append(text("span","환승 "+transfers(data.normal_best)+" → "+transfers(data.strike_best)+" ("+transferDelta+")"));
-  box.append(text("span","파업 영향 일반 경로 "+data.unavailable_normal_routes.length+"개 · 제외된 A 노선 "+data.affected_route_ids.length+"개"));
-  const affected=new Set(data.affected_route_ids.map(id=>"A:"+id));
-  const names=[...new Set(data.unavailable_normal_routes.flatMap(route=>route.legs||[])
-    .filter(leg=>affected.has(leg.route_id)).map(leg=>leg.route_name||leg.route_id))];
-  if(names.length)box.append(text("span","영향 노선: "+names.slice(0,4).join(", ")+(names.length>4?" 외 "+(names.length-4)+"개":"")));
-  if(data.shuttle_source)box.append(text("small",data.shuttle_source.source_kind==="SYNTHETIC_DEMO"?"대체 셔틀은 스모크 데모입니다. 실제 운행 서비스가 아닙니다.":"C팀 셔틀 후보 자료 · 운행 확정 여부는 별도 확인 필요"));
 }
 const mins=seconds=>Math.round(seconds/60)+"분";
 const sortKeys={
@@ -466,7 +460,7 @@ function drawRoute(){
     }
   }
   const schematic=selected.legs.some(leg=>leg.geometry_status==="stop_schematic");
-  $("map-hint-detail").textContent=schematic?"점선은 정차점을 잇는 개략선입니다. 실제 도로 선형이 아닙니다.":"선택한 경로를 지도에서 확인하세요.";
+  $("map-hint-detail").textContent="";
   $("message").textContent=schematic?"선택한 경로를 지도에 표시했습니다. 점선은 정차점을 연결한 개략선이며 실제 주행 도로와 다를 수 있습니다.":"선택한 경로를 지도에 표시했습니다.";
 }
 map.on("load",drawRoute);
@@ -498,7 +492,7 @@ async function searchRoutes(){
     void $("results").offsetWidth;
     $("results").classList.add("arriving");
     $("message").textContent=state.routes.length?
-      (mode==="normal"?"일반 운행":"파업 운행")+" 교통망으로 계산한 추천 경로입니다.":
+      "":
       "해당 시각에 이용 가능한 경로가 없습니다.";
   }catch(error){
     if(requestId!==state.requestId)return;
@@ -583,7 +577,6 @@ function renderThree(){
     card.addEventListener("click",()=>selectThree(key));
     box.append(card);
   }
-  box.append(text("p","같은 출발·도착·시각으로 세 교통망을 계산했습니다. 셔틀 시간은 시뮬레이터 도로 소요시간 기준이며, 셔틀 만차·지하철 혼잡은 반영되지 않습니다.","three-note"));
 }
 function selectThree(key){
   const data=state.three;if(!data)return;
@@ -597,7 +590,7 @@ function selectThree(key){
   sortRoutes(false);
   const bestId=data.best[key]?.id;state.selected=Math.max(0,state.routes.findIndex(route=>route.id===bestId));
   renderResults();renderComparison();drawRoute();renderThree();
-  $("message").textContent=threeLabels[key]+" 결과를 지도에 표시했습니다."+(key==="strike_shuttle"?" 굵은 청록 선이 대체 셔틀 구간입니다.":"");
+  $("message").textContent="";
 }
 async function searchThree(){
   if(!state.origin||!state.destination){$("message").textContent="출발지와 목적지를 먼저 지정하세요.";return}
