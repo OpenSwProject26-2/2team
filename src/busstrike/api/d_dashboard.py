@@ -308,6 +308,8 @@ def make_handler(store: Store, simulation: SimulationStore | None = None, lab=No
                 return self._asset(WEB / "app.js", "text/javascript; charset=utf-8")
             if parts.path == "/demand-circles.js":
                 return self._asset(WEB / "demand-circles.js", "text/javascript; charset=utf-8")
+            if parts.path == "/metro-lines.js":
+                return self._asset(WEB / "metro-lines.js", "text/javascript; charset=utf-8")
             if parts.path == "/overlap-layout.js":
                 return self._asset(WEB / "overlap-layout.js", "text/javascript; charset=utf-8")
             if parts.path == "/e2e.js":

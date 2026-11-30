@@ -1,6 +1,7 @@
 /* D 운영자 지도 개발 화면. API와 지도 데이터의 출처를 분리한다. */
 import {aggregateBusCircles} from '/demand-circles.js';
 import {separateRouteLines,separateStopIcons} from '/overlap-layout.js';
+import {METRO_LINE_COLORS,METRO_LINE_NAMES,metroLineOf} from '/metro-lines.js';
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const colors = {strike:'#ed3d51', city:'#2563eb', gyeonggi:'#f39b28', village:'#17a56c', metro:'#864ad7', shuttle:'#0eaaad', unknown_bus:'#64748b', unknown:'#64748b'};
@@ -21,6 +22,8 @@ const stopSvg = {
   bus:busStopSvg('#64748b'),city:busStopSvg('#2563eb'),gyeonggi:busStopSvg('#e88a18','diamond'),village:busStopSvg('#16a66c'),mixed:`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#fff" stroke="#475569" stroke-width="3"/><rect x="12" y="12" width="24" height="22" rx="5" fill="#475569"/><rect x="15" y="15" width="18" height="9" rx="2" fill="#fff"/><circle cx="18" cy="30" r="2" fill="#fff"/><circle cx="30" cy="30" r="2" fill="#fff"/><circle cx="39" cy="10" r="8" fill="#fff" stroke="#475569" stroke-width="2"/><path d="M39 6v8m-4-4h8" stroke="#475569" stroke-width="2"/></svg>`,
   metro:`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#fff" stroke="#6334aa" stroke-width="3"/><rect x="13" y="11" width="22" height="24" rx="7" fill="#864ad7"/><rect x="16" y="16" width="16" height="9" rx="2" fill="#f3eaff"/><circle cx="18" cy="30" r="2" fill="#fff"/><circle cx="30" cy="30" r="2" fill="#fff"/><path d="m17 36-3 4m17-4 3 4" stroke="#6334aa" stroke-width="3"/></svg>`
 };
+function metroSvg(color){return `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#fff" stroke="${color}" stroke-width="3"/><rect x="13" y="11" width="22" height="24" rx="7" fill="${color}"/><rect x="16" y="16" width="16" height="9" rx="2" fill="#ffffff" fill-opacity=".85"/><circle cx="18" cy="30" r="2" fill="#fff"/><circle cx="30" cy="30" r="2" fill="#fff"/><path d="m17 36-3 4m17-4 3 4" stroke="${color}" stroke-width="3"/></svg>`;}
+for(const [line,color] of Object.entries(METRO_LINE_COLORS))stopSvg[`metro-${line}`]=metroSvg(color);   // 지하철 호선별 같은 아이콘·다른 색(환승역은 호선마다 하나씩 나란히)
 const busStopKinds=['city','gyeonggi','village'];
 const busStopNames={city:'시내버스',gyeonggi:'경기버스',village:'마을버스',unknown_bus:'미분류 버스'};
 function compositeStopSvg(kinds) {
@@ -583,11 +586,16 @@ function updateVisibleStops() {
     if(!stopKinds.length)stopKinds.push('bus');
     return stopKinds.map(kind=>{
       const routes=kind==='metro'||kind==='bus'?shownRoutes:shownRoutes.filter(route=>route.kind===kind);
+      const line=kind==='metro'?metroLineOf(id):null;
       return {...f,id:`${id}:${kind}`,properties:{...f.properties,stop_kind:kind,served_kinds:kind==='bus'?'':kind,
+        metro_icon:line&&METRO_LINE_COLORS[line]?`d-metro-${line}-icon`:'d-metro-icon',metro_line:line?METRO_LINE_NAMES[line]:'',
         route_count:routes.length,route_geometry_count:routes.filter(route=>route.coordinates).length,
         route_names:[...new Set(routes.map(route=>String(route.short_name||route.route_id)))].join('|')}};
     });
   });
+  // 환승역: 같은 이름 지하철역이 여러 호선이면 이름은 한 번만 쓴다(아이콘은 호선마다)
+  const seenMetro=new Set();
+  for(const f of features)if(f.properties.stop_kind==='metro'){const n=f.properties.name;f.properties.metro_label=seenMetro.has(n)?'':n;seenMetro.add(n);}
   map.getSource('d-stops').setData(featureCollection(separateStopIcons(features,point=>map.project(point))));
 }
 // API의 80개 가상 OD 셀은 유지하고 지도 표시만 정류장 거점별로 합산한다.
@@ -758,8 +766,8 @@ function addSourcesAndLayers(map) {
   map.addLayer({id:'overview-percent-bg',type:'circle',source:'d-overview-percent',paint:{'circle-color':'#ffffff','circle-opacity':.96,'circle-radius':27,'circle-stroke-color':'#334155','circle-stroke-width':2}});
   map.addLayer({id:'overview-percent-label',type:'symbol',source:'d-overview-percent',layout:{'text-field':['get','label'],'text-size':13,'text-font':['Noto Sans Bold'],'text-allow-overlap':true},paint:{'text-color':'#18324d'}});
   map.addLayer({id:'bus-stops',type:'symbol',source:'d-stops',filter:['!=',['get','kind'],'metro'],minzoom:14,layout:{'icon-image':['concat','d-',['get','stop_kind'],'-icon'],'icon-size':['interpolate',['linear'],['zoom'],10,.40,12,.54,15,.72],'icon-offset':['get','icon_offset'],'icon-allow-overlap':true,'icon-ignore-placement':true}});
-  map.addLayer({id:'metro-stops',type:'symbol',source:'d-stops',filter:['==',['get','kind'],'metro'],minzoom:9,layout:{'icon-image':'d-metro-icon','icon-size':['interpolate',['linear'],['zoom'],9,.48,12,.67,15,.84],'icon-offset':['get','icon_offset'],'icon-allow-overlap':true,'icon-ignore-placement':true}});
-  map.addLayer({id:'metro-stop-labels',type:'symbol',source:'d-stops',filter:['==',['get','kind'],'metro'],minzoom:9,layout:{'text-field':['coalesce',['get','name'],['get','stop_id']],'text-size':['interpolate',['linear'],['zoom'],9,9,13,12,16,14],'text-offset':[0,1.55],'text-anchor':'top','text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#28334a','text-halo-color':'#fff','text-halo-width':2.5}});
+  map.addLayer({id:'metro-stops',type:'symbol',source:'d-stops',filter:['==',['get','kind'],'metro'],minzoom:9,layout:{'icon-image':['coalesce',['image',['get','metro_icon']],['image','d-metro-icon']],'icon-size':['interpolate',['linear'],['zoom'],9,.48,12,.67,15,.84],'icon-offset':['get','icon_offset'],'icon-allow-overlap':true,'icon-ignore-placement':true}});
+  map.addLayer({id:'metro-stop-labels',type:'symbol',source:'d-stops',filter:['==',['get','kind'],'metro'],minzoom:9,layout:{'text-field':['coalesce',['get','metro_label'],['get','name'],['get','stop_id']],'text-size':['interpolate',['linear'],['zoom'],9,9,13,12,16,14],'text-offset':[0,1.55],'text-anchor':'top','text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#28334a','text-halo-color':'#fff','text-halo-width':2.5}});
   map.addLayer({id:'selected-route-stops',type:'circle',source:'d-selected-stops',minzoom:10,paint:{'circle-color':'#ffda4b','circle-stroke-color':'#263852','circle-stroke-width':1.5,'circle-radius':['case',['>', ['length',['get','orders']],3],16,12]}});
   map.addLayer({id:'selected-stop-numbers',type:'symbol',source:'d-selected-stops',minzoom:10,layout:{'text-field':['get','orders'],'text-size':['case',['>', ['length',['get','orders']],3],9,11],'text-font':['Noto Sans Bold'],'text-allow-overlap':true,'text-ignore-placement':true},paint:{'text-color':'#172238'}});
   map.addLayer({id:'selected-stop-labels',type:'symbol',source:'d-selected-stops',minzoom:14,layout:{'text-field':['get','name'],'text-size':11,'text-offset':[0,1.7],'text-anchor':'top','text-allow-overlap':false},paint:{'text-color':'#172238','text-halo-color':'#fff','text-halo-width':2}});
@@ -801,7 +809,7 @@ async function initMap() {
   try {
     state.maplibregl=await import('/vendor/maplibre-gl.mjs');
     const map=new state.maplibregl.Map({container:'map',style:'/vendor/openfreemap-liberty.json',center:[126.984,37.546],zoom:12.2,attributionControl:true});
-    state.map=map;
+    state.map=map;if(new URLSearchParams(location.search).has("debugmap"))window.__dMap=map;   // 헤드리스 화면 확인용(?debugmap)
     map.once('style.load',async()=>{try {await Promise.all(Object.keys(stopSvg).map(kind=>addStopIcon(map,kind)));addSourcesAndLayers(map);$('#map').dataset.layersReady='true';$('#mapError').style.display='none';document.dispatchEvent(new Event('d-map-ready'));}catch(error){$('#map').dataset.layersReady='false';$('#mapError').textContent=`지도 레이어 초기화 실패: ${error.message}${location.search.includes('debug')?' · '+error.stack:''}`;$('#mapError').style.display='flex';}});
     map.on('moveend',()=>{updateVisibleStops();updateObservedCircles();if(state.selectedRouteId)map.getSource('d-selected-stops')?.setData(featureCollection(selectedStopFeatures()));if(state.district==='all')updateSchematic();});
     map.on('error',event=>{if(map.getSource('d-routes')){$('#mapStatus').textContent='배경 타일 연결이 불안정합니다. 노선·수요 레이어는 계속 표시합니다.';}else{$('#mapError').textContent=`지도 스타일 로딩 실패: ${event.error?.message||'연결 상태 확인 필요'}`;$('#mapError').style.display='flex';}});
