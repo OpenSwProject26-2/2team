@@ -389,3 +389,60 @@ class ShuttleExportConfirmTests(unittest.TestCase):
         confirm = json.loads((self.bundle / "confirm.json").read_text(encoding="utf-8"))
         with self.assertRaises(Exception):
             export_checked(*self.args, self.root / "out", demo=True, confirm=confirm)
+
+
+class SeoulScopeTests(unittest.TestCase):
+    """서울 전체 반영: 25개 구 파업 노선 합 + 확정이 있는 모든 구의 셔틀."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = Env(Path(self.tmp.name))
+        tpl = Path(self.tmp.name) / "templates"
+        for gu, ids in {"guro": ["r1"], "gangseo": ["r1", "x9"], "jung": []}.items():
+            (tpl / gu).mkdir(parents=True)
+            (tpl / gu / "scenario_f5.json").write_text(json.dumps({"strike_route_ids": ids}))
+        self.pattern = str(tpl / "{gu}" / "scenario_f*.json")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def config(self, gu="guro"):
+        return self.env.config(gu=gu, scope="seoul", gus=("guro", "gangseo", "jung"), strike_templates=self.pattern)
+
+    def manifest(self):
+        return json.loads((Path(ac.read_active(self.env.runtime)["dir"]) / "manifest.json").read_text(encoding="utf-8"))
+
+    def test_without_confirms_builds_seoul_strike_only(self):
+        ac.Applier(self.config(), FakeRunner()).run()
+        active = ac.read_active(self.env.runtime)
+        self.assertEqual((active["scope"], active["confirms"], active["strike_route_count"]), ("seoul", {}, 1))
+        manifest = self.manifest()
+        self.assertEqual(manifest["excluded_route_ids"], ["r1"])                 # 구별 합, A GTFS 정확 일치만
+        self.assertEqual(manifest["shuttle_route_ids"], [])
+
+    def test_all_confirmed_gus_are_merged_and_new_confirm_replaces_only_that_gu(self):
+        write_bundle(self.env.confirm_root, "c1", gu="guro", shapes=True)
+        write_bundle(self.env.confirm_root, "c2", gu="gangseo")
+        ac.Applier(self.config("guro"), FakeRunner()).run()
+        active = ac.read_active(self.env.runtime)
+        self.assertEqual({g: c["confirm_id"] for g, c in active["confirms"].items()}, {"guro": "c1", "gangseo": "c2"})
+        self.assertEqual(active["confirm_id"], "c1")
+        routes = self.manifest()["shuttle_route_ids"]
+        self.assertTrue(any("guro-r01" in r for r in routes) and any("gangseo-r01" in r for r in routes))
+        # 강서에서 새 안을 확정하면 강서만 바뀐다
+        write_bundle(self.env.confirm_root, "c3", gu="gangseo", plan_extra={"note": "새 안"})
+        ac.Applier(self.config("gangseo"), FakeRunner()).run("c3")
+        active = ac.read_active(self.env.runtime)
+        self.assertEqual({g: c["confirm_id"] for g, c in active["confirms"].items()}, {"guro": "c1", "gangseo": "c3"})
+        self.assertEqual((active["gu"], active["confirm_id"]), ("gangseo", "c3"))
+
+    def test_broken_other_gu_is_skipped_but_requested_must_load(self):
+        write_bundle(self.env.confirm_root, "c1", gu="guro")
+        bad = write_bundle(self.env.confirm_root, "c2", gu="gangseo")
+        (bad / "timetable.json").write_text("{}")                     # 해시 불일치
+        ac.Applier(self.config("guro"), FakeRunner()).run()
+        status = json.loads((self.env.runtime / "apply" / "status.json").read_text(encoding="utf-8"))
+        self.assertEqual(status["state"], "done")
+        self.assertIn("gangseo", status["seoul"]["skipped"])
+        with self.assertRaises(ac.ConfirmError):
+            ac.Applier(self.config("gangseo"), FakeRunner()).run("c2")

@@ -166,3 +166,9 @@ body[data-routing-mode="strike"] .comparison{border-color:#aad8c8}
 .three-card .chip.subway{background:#efe6fb;color:#6a35b5}.three-card .delta{font-size:11px;color:#a6412f;margin-top:4px}
 .three-card .delta.good{color:#117a5f}.three-card .none{color:#a6412f;font-size:12px;margin-top:6px}
 .three-note{grid-column:1/-1;font-size:11px;color:#6b7a77;line-height:1.5}
+
+/* 운영자 대시보드에서 연 경우에만 보이는 돌아가기 단추 */
+.operator-back{display:inline-flex;align-items:center;gap:6px;margin:10px 0 2px;padding:7px 12px;border-radius:9px;
+  background:#1f2a4d;color:#fff;font-size:13px;font-weight:600;text-decoration:none;width:max-content}
+.operator-back:hover{background:#2f3a7a}
+.operator-back[hidden]{display:none}

@@ -27,7 +27,8 @@ WEB = ROOT / "frontend"
 RUNTIME = ROOT / "runtime"
 MAX_BODY = 4096
 CONFIRM_FIELDS = ("confirm_id", "algo_name", "confirmed_at", "plan_id", "revision", "plan_sha256", "plan_key",
-                  "shuttle_version", "graph_version", "m07", "service_date", "build_id", "activated_at")
+                  "shuttle_version", "graph_version", "m07", "service_date", "build_id", "activated_at",
+                  "gu", "scope", "confirms", "strike_route_count")
 
 
 def local_origin(origin: str | None) -> str | None:
@@ -171,7 +172,10 @@ def handler(otp_dir: Path, endpoint: str, strike_dir: Path = STRIKE_DIR,
                 active = confirm_summary()
                 asked = parse_qs(parsed.query).get("confirm_id", [""])[0]
                 # 안끼리 plan_id@revision이 같을 수 있어 "적용됨"은 confirm_id로만 판정한다.
-                applied = {"applied": bool(active and active.get("confirm_id") == asked)} if asked else {}
+                # 서울 전체 반영이면 활성 그래프에 든 구별 확정(confirms) 중 하나여도 반영된 것이다
+                in_seoul = bool(active and any((c or {}).get("confirm_id") == asked
+                                               for c in (active.get("confirms") or {}).values()))
+                applied = {"applied": bool(active and (active.get("confirm_id") == asked or in_seoul))} if asked else {}
                 self._json(200, {**apply_state(), **applied, "active": active,
                                  "builds": apply_confirm.list_builds(runtime) if runtime else [],
                                  "configured": bool(apply_config and Path(apply_config).is_file())})

@@ -374,6 +374,10 @@ class ConfirmStore:
         if active.get("confirm_id") == cid and (want is None or active.get("plan_sha256") == want) \
                 and st.get("state") != "running":
             return {"state": "applied", "label": f"시민 경로 반영 완료(파업 그래프 {active.get('graph_version')})", **keep}
+        mine_in_seoul = ((active.get("confirms") or {}).get(region) or {})       # 서울 전체 반영: 구별 확정
+        if mine_in_seoul.get("confirm_id") == cid and (want is None or mine_in_seoul.get("plan_sha256") == want) \
+                and st.get("state") != "running":
+            return {"state": "applied", "label": f"시민 경로 반영 완료(서울 전체 파업 그래프 {active.get('graph_version')})", **keep}
         # 시민 쪽은 묶음을 읽은 뒤 confirm_id를, 그 전부터 requested_confirm_id를 상태에 남긴다
         named = {st.get("confirm_id"), st.get("requested_confirm_id")} - {None}
         mine = not named or cid in named

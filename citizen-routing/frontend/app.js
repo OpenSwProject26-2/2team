@@ -10,6 +10,12 @@ map.on("error",()=>{$("map-error").hidden=false});
 let mapPickPopup=null;
 map.on("click",showMapPick);
 $("departure").value=new Date(Date.now()+9*3600000).toISOString().slice(0,16);
+// 운영자 대시보드에서 연 경우에만 "시뮬레이션으로 돌아가기"(operator=1&back=<대시보드 주소>, 이 탭 동안 유지)
+(()=>{const q=new URLSearchParams(location.search);const back=q.get("back");
+  if(q.get("operator")==="1"&&back){try{const u=new URL(back);if(u.protocol==="https:"||u.protocol==="http:")sessionStorage.setItem("operatorBack",u.toString());}catch{}}
+  const saved=sessionStorage.getItem("operatorBack");const btn=$("operator-back");
+  if(saved&&btn){btn.href=saved;btn.hidden=false;}
+  if(q.has("operator")||q.has("back")){q.delete("operator");q.delete("back");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash);}})();
 function text(tag,content,cls){const node=document.createElement(tag);node.textContent=content;if(cls)node.className=cls;return node}
 const visiblePlaceSource="citizen-osm-poi";
 const emptyVisiblePlaces={type:"FeatureCollection",features:[]};

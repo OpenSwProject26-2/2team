@@ -65,7 +65,11 @@ function renderHint() {
   // 띠 오른쪽 칸은 좁아 짧은 말만(자세한 문구는 마우스를 올리면, 확정 창에는 전체)
   const SHORT = {applied: '시민 경로 반영 완료', applying: '시민 경로 반영 중', failed: '시민 경로 반영 실패', pending: '시민 경로 반영 대기',
                  other: '시민 경로엔 다른 확정 적용 중', unconfigured: '시민 경로 반영 대기'};
-  const cz = st.current?.status === 'available' && st.citizen ? `<span class="ms-citizen" data-state="${esc(st.citizen.state)}" title="${esc(st.citizen.label)}">${esc(SHORT[st.citizen.state] || st.citizen.label)}</span>` : '';
+  const czText = st.citizen ? esc(SHORT[st.citizen.state] || st.citizen.label) : '';
+  const czUi = st.citizen?.ui || st.cfg?.citizen_ui;
+  const cz = st.current?.status === 'available' && st.citizen ? (czUi
+    ? `<a class="ms-citizen" data-state="${esc(st.citizen.state)}" title="${esc(st.citizen.label)} — 시민 경로 화면 열기" href="${esc(citizenHref(czUi))}" target="_blank" rel="noopener">${czText} ↗</a>`
+    : `<span class="ms-citizen" data-state="${esc(st.citizen.state)}" title="${esc(st.citizen.label)}">${czText}</span>`) : '';
   $('msHint').innerHTML = ['점을 누르면 지표가 바뀜', n ? `M07 미통과 제외 ${n}개` : '', cur, cz].filter(Boolean).join('<br>');
 }
 
@@ -97,6 +101,15 @@ function pickRun(runId) {
   hideProgress();
   window.ppRun = r?.has_pareto ? st.run : '';
   window.dispatchEvent(new CustomEvent('pp:reload'));
+}
+// 시민 경로 화면 주소 + 운영자 표시(operator=1)와 돌아올 주소(back). 시민 화면은 이 값이 있을 때만
+// "시뮬레이션으로 돌아가기" 단추를 보인다(일반 시민이 여는 주소에는 없음).
+function citizenHref(ui) {
+  if (!ui) return '';
+  const u = new URL(ui, location.href);
+  u.searchParams.set('operator', '1');
+  u.searchParams.set('back', location.href);
+  return u.toString();
 }
 // 진행 상자(단계·지난/남은 시간·로그)가 지표 띠 높이보다 길면 잘린다 → 휠·스크롤 막대·마우스 위아래 끌기로 볼 수 있게
 function dragScroll(el) {
@@ -231,7 +244,7 @@ async function openConfirm() {
       const r = await api('/api/d/confirm', {region: d.gu, run: st.run || null, id: p.id});
       const ui = r.citizen?.ui;
       $('cfResult').innerHTML = `<p class="cf-ok"><b>확정됨</b> · ${esc(r.confirm_id)}</p><p id="cfCitizen" data-state="${esc(r.citizen?.state || '')}">${esc(r.citizen?.label || '')}</p>` +
-        (ui ? `<p><a class="cf-link" href="${esc(ui)}" target="_blank" rel="noopener">시민 경로 화면 열기 ↗</a></p>` : '<p class="cf-note">시민 경로 화면 주소가 설정되지 않았습니다(config [citizen] ui).</p>');
+        (ui ? `<p><a class="cf-link" href="${esc(citizenHref(ui))}" target="_blank" rel="noopener">시민 경로 화면 열기 ↗</a></p>` : '<p class="cf-note">시민 경로 화면 주소가 설정되지 않았습니다(config [citizen] ui).</p>');
       $('cfGo').hidden = true;
       loadCurrent();
       if (r.citizen?.state === 'requested') watchCitizen(d.gu, r.confirm_id);
