@@ -177,3 +177,4 @@ body[data-routing-mode="strike"] .comparison{border-color:#aad8c8}
 
 /* 시민 화면 단순화: 운영자 확정 상자·시연 출발지는 보이지 않게(요소와 동작은 그대로) */
 #confirm-banner,#preset-group{display:none!important}
+.brand + .mode-switch,.brand ~ .mode-switch{margin-top:18px}
