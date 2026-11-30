@@ -7,7 +7,7 @@
 <link href="/e2e.css?v=20261130-6" rel="stylesheet">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>파업 대응 운영 대시보드 | 실제 지도·합성 데이터</title>
+  <title>대체로 시뮬레이터</title>
   <style>
     :root{--bg:#f3f6fb;--ink:#172238;--muted:#6b7890;--line:#e2e8f1;--card:#fff;--blue:#2563eb;--red:#ed3d51;--orange:#f39b28;--green:#16a66c;--purple:#8448d6;--teal:#10a8aa;--shadow:0 5px 25px rgba(38,57,88,.045)}
     *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Pretendard,'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8ab9ff;outline-offset:2px}
@@ -188,7 +188,7 @@
 <body>
 <div class="app lab-active">
   <header class="top">
-  <div class="brand"><div class="mark"><svg width="36" height="36" viewBox="14 14 72 72" aria-hidden="true"><path d="M27 63V37L50 24L73 37V63L50 76Z" fill="none" stroke="#1b9a8a" stroke-width="6.5" stroke-linejoin="round"/><circle cx="50" cy="24" r="5.5" fill="#7b52b5"/><circle cx="27" cy="37" r="5.5" fill="#dc3a3f"/><circle cx="73" cy="37" r="5.5" fill="#dc3a3f"/><circle cx="27" cy="63" r="5.5" fill="#7b52b5"/><circle cx="50" cy="76" r="7" fill="#fff" stroke="#26357f" stroke-width="5.5"/></svg></div><div><h1>버스 파업 대응 시뮬레이션</h1><div class="brand-sub">교통 운영 대시보드</div></div></div>
+  <div class="brand"><div class="mark"><svg width="36" height="36" viewBox="14 14 72 72" aria-hidden="true"><path d="M27 63V37L50 24L73 37V63L50 76Z" fill="none" stroke="#1b9a8a" stroke-width="6.5" stroke-linejoin="round"/><circle cx="50" cy="24" r="5.5" fill="#7b52b5"/><circle cx="27" cy="37" r="5.5" fill="#dc3a3f"/><circle cx="73" cy="37" r="5.5" fill="#dc3a3f"/><circle cx="27" cy="63" r="5.5" fill="#7b52b5"/><circle cx="50" cy="76" r="7" fill="#fff" stroke="#26357f" stroke-width="5.5"/></svg></div><div><h1>대체로 시뮬레이터</h1><div class="brand-sub">교통 운영 대시보드</div></div></div>
   <section class="panel" id="districtControls" aria-label="자치구 교통망 필터"><label class="district-field">지역<input id="districtSearch" type="search" placeholder="구 이름 검색" aria-label="자치구 검색"><select id="districtSelect"><option value="all">서울 전체</option></select></label><label class="district-field district-extent">지도 범위<select id="districtExtent"><option value="full">교차 노선 전체 보기</option><option value="inside">구 내부 구간만 보기</option></select></label><span class="district-note" id="districtStatus">A GTFS를 선택하면 실제 경계로 교통망을 필터링합니다.</span></section>
   <div class="right-head"><button class="chip" id="simModeButton" type="button" aria-pressed="false">시뮬레이션 결과 화면 보기</button><button class="chip" id="compareToggle" type="button" aria-expanded="false" aria-controls="comparisonFloat">설정 변경</button><button class="chip chip-run" id="newRunButton" type="button">＋ 새 시뮬레이션</button><a class="chip chip-run" id="citizenButton" hidden>시민 경로 안내 →</a><button class="chip" id="resetAll">↻ 초기화</button><span class="chip" id="dataSourceChip">● 합성 DEMO <b>2026.11.13</b></span></div>
  </header>

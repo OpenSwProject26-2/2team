@@ -3,19 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>서울 대체 셔틀 길찾기</title>
+  <title>대체로 | 버스 파업 대체 경로 찾기</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2294%22%20height%3D%2294%22%20rx%3D%2222%22%20fill%3D%22%23fff%22%20stroke%3D%22%23111%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M27%2063V37L50%2024L73%2037V63L50%2076Z%22%20fill%3D%22none%22%20stroke%3D%22%231b9a8a%22%20stroke-width%3D%226.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2224%22%20r%3D%225.5%22%20fill%3D%22%237b52b5%22%2F%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2237%22%20r%3D%225.5%22%20fill%3D%22%23dc3a3f%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2237%22%20r%3D%225.5%22%20fill%3D%22%23dc3a3f%22%2F%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2263%22%20r%3D%225.5%22%20fill%3D%22%237b52b5%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2276%22%20r%3D%227%22%20fill%3D%22%23fff%22%20stroke%3D%22%2326357f%22%20stroke-width%3D%225.5%22%2F%3E%3C%2Fsvg%3E">
   <link rel="stylesheet" href="/vendor/maplibre-gl.css">
   <link rel="stylesheet" href="/style.css?v=20261130-1">
 </head>
 <body>
   <main class="layout">
     <section class="panel" aria-label="길찾기 검색">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M9 39 39 9M18 9h21v21" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><strong>&#49436;&#50872; &#51060;&#46041; &#50504;&#45236;</strong><small>&#48260;&#49828; &#54028;&#50629; &#45824;&#52404; &#44221;&#47196; &#52286;&#44592;</small></div></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="14 14 72 72"><path d="M27 63V37L50 24L73 37V63L50 76Z" fill="none" stroke="#1b9a8a" stroke-width="6.5" stroke-linejoin="round"/><circle cx="50" cy="24" r="5.5" fill="#7b52b5"/><circle cx="27" cy="37" r="5.5" fill="#dc3a3f"/><circle cx="73" cy="37" r="5.5" fill="#dc3a3f"/><circle cx="27" cy="63" r="5.5" fill="#7b52b5"/><circle cx="50" cy="76" r="7" fill="#fff" stroke="#26357f" stroke-width="5.5"/></svg></span><div><strong>대체로</strong><small>&#48260;&#49828; &#54028;&#50629; &#45824;&#52404; &#44221;&#47196; &#52286;&#44592;</small></div></div>
       <a id="operator-back" class="operator-back" href="#" hidden>← 시뮬레이션으로 돌아가기(운영자)</a>
       <div class="brand-divider" aria-hidden="true"></div>
-      <p class="eyebrow">BUS STRIKE ROUTING</p>
-      <h1>&#48260;&#49828; &#54028;&#50629; &#51473;&#50640;&#46020; &#47785;&#51201;&#51648;&#44620;&#51648;</h1>
-      <p class="intro">&#48260;&#49828; &#183; &#51648;&#54616;&#52384; &#183; &#45824;&#52404; &#49492;&#53952; &#50868;&#54665;&#49884;&#44036;&#51012; &#54632;&#44760; &#54869;&#51064;&#54633;&#45768;&#45796;.</p>
       <div class="mode-switch" role="group" aria-label="운행 모드"><button type="button" data-mode="normal" aria-pressed="true">일반 운행</button><button type="button" data-mode="strike" aria-pressed="false">파업 운행</button></div>
       <div id="mode-note" class="mode-note" role="status">일반 운행 교통망으로 검색합니다.</div>
       <div id="confirm-banner" class="confirm-banner" role="status" hidden></div>
