@@ -402,11 +402,11 @@ async function syncPareto(){
   const initial=await ppInitialPlan(data,region,run);
   if(seq!==sim.pp.seq||!sim.active)return;
   let guided=false;
-  sim.pp.panel=mountParetoPanel(byId('ppSlot')||sim.map,{paretoData:data,autoSelect:false,initialPlanId:initial,storageKey:'d.paretoPanel.open',
+  sim.pp.panel=mountParetoPanel(sim.map,{paretoData:data,autoSelect:false,initialPlanId:initial,storageKey:'d.paretoPanel.open',
     exportUrl:p=>`/api/d/simulation/pareto-export?${q}&id=${encodeURIComponent(p.id)}`,
     onSelect:plan=>{
       void showParetoPlan(plan,region);
-      if(!guided){guided=true;setTimeout(()=>{const m=document.querySelector('.pp-root .pp-msg');if(m&&!m.textContent)m.textContent='곡선의 점을 누르거나 형평성 막대를 움직여 다른 안을 고르세요';},0);}
+      if(!guided){guided=true;setTimeout(()=>{const m=sim.map?.getContainer().querySelector('.pp-root .pp-msg');if(m&&!m.textContent)m.textContent='곡선의 점을 누르거나 형평성 막대를 움직여 다른 안을 고르세요';},0);}
     }});
   placePareto();
   ppEmit('pp:data',{data,region,run});ppEmit('pp:select',{plan:null,data,region,run});
@@ -540,7 +540,7 @@ function mountSimLabPanel(){
     `<h3>지도에 함께 보기</h3><div class="sim-lab-toggles"><label><input type="checkbox" id="simShowMuni" checked> <i class="lg-muni"></i>지자체 셔틀안(점선)</label><label><input type="checkbox" id="simShowBusRoads" checked> <i class="lg-road"></i>버스 통행 가능 도로</label></div><p class="sim-muted" id="simOverlayNote"></p>`+
     `<div id="simRoutesBlock"><h3>대체 셔틀 노선</h3><p class="sim-muted" id="simRouteHint"></p><table class="sim-lab-routes"><thead><tr><th>노선</th><th>지나는 역</th><th>대</th><th>정류장</th></tr></thead><tbody id="simRouteTable"></tbody></table>`+
     `<h3 id="simStopSeqTitle">정류장 순서</h3><ol id="simStopSeq" class="sim-stopseq"></ol></div>`;
-  const anchor=byId('ppSlot')||document.querySelector('#labSidebar .float-map-options');(anchor||byId('labSidebar')).after(panel);
+  const anchor=document.querySelector('#labSidebar .float-map-options');(anchor||byId('labSidebar')).after(panel);
   panel.querySelector('#simDemandView').onclick=e=>{const b=e.target.closest('button');if(!b)return;sim.demandView=b.dataset.v;renderSimLab();mapLayers(true);if(sim.demandView==='m05'&&sim.result?.spatial_outcomes?.status!=='available')simulationNotice('이 안의 정류장별 셔틀 후 미충족(월~금 평균) 결과가 아직 연결되지 않았습니다.');};
   panel.querySelector('#simShowMuni').onchange=e=>{sim.showMuni=e.target.checked;mapLayers(true);};
   panel.querySelector('#simShowBusRoads').onchange=e=>{sim.showBusRoads=e.target.checked;mapLayers(true);};
