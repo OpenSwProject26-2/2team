@@ -163,6 +163,8 @@ async function loadDemand() {
     if (mode==='demo') throw error;
     state.demand=null;
     state.scenarioResult=null;
+    // 시뮬레이션 화면은 수요 원을 실행 결과(흡수 반영)로 따로 그리므로 기본 지도의 실제 수요 조회 실패를 알리지 않는다
+    if(document.querySelector('.app')?.classList.contains('sim-active')){console.warn('실제 수요 조회 실패(시뮬레이션 화면에서는 쓰지 않음):',error.message);return;}
     toast(`실제 수요 조회 실패 (${state.observedDate==='mean'?'월~금 평균':state.observedDate} ${state.hour}시): ${error.message}`);
   }
 }
