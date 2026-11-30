@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const state = {origin:null,destination:null,active:"origin",routes:[],selected:0,sortMode:"optimal",markers:[],routeMarkers:[],routeEndpoints:null,mode:"normal",status:null,comparison:null,requestId:0,hasSearched:false};
 const colors = {walk:"#a6b2b6",bus:"#2461ea",shuttle:"#0f9b87",subway:"#8645dc"};
 const busColors = {city:"#2461ea",gyeonggi:"#ff9d1e",village:"#0aa86c",airport:"#2f6fb0",unclassified:"#2461ea"};
-const legColor=leg=>leg.kind==="bus"?(busColors[leg.bus_category]||busColors.unclassified):(colors[leg.kind]||"#546d68");
+const legColor=leg=>leg.kind==="subway"&&leg.route_color?leg.route_color:leg.kind==="bus"?(busColors[leg.bus_category]||busColors.unclassified):(colors[leg.kind]||"#546d68");
 const map = new maplibregl.Map({container:"map",style:"/citizen-map-style.json",center:[126.97,37.54],zoom:11});
 map.addControl(new maplibregl.NavigationControl(),"top-right");
 map.on("error",()=>{$("map-error").hidden=false});
@@ -327,6 +327,7 @@ function renderResults(){
       const segment=text("div","","result-segment "+leg.kind+(leg.kind==="bus"?" "+(leg.bus_category||"unclassified"):""));
       const share=minShare+(1-minShare*legCount)*Math.max(leg.duration_seconds,1)/totalLegSeconds;
       segment.style.flexBasis=(share*100)+"%";
+      if(leg.route_color)segment.style.background=leg.route_color;
       segment.title=legLabel(leg)+" "+(leg.route_name||"")+" "+mins(leg.duration_seconds);
       segment.append(text("span",info.icon,"segment-icon"),text("span",mins(leg.duration_seconds),"segment-time"));
       progress.append(segment);
@@ -349,7 +350,9 @@ function renderResults(){
       const fromName=legIndex===0&&leg.from.name==="Origin"?routePlaceLabel(state.routeEndpoints?.origin):leg.from.name;
       const toName=legIndex===route.legs.length-1&&leg.to.name==="Destination"?routePlaceLabel(state.routeEndpoints?.destination):leg.to.name;
       const row=text("div","","result-step "+leg.kind+(leg.kind==="bus"?" "+(leg.bus_category||"unclassified"):""));
-      row.append(text("span",info.icon,"step-icon"));
+      const stepIcon=text("span",info.icon,"step-icon");
+      if(leg.route_color){stepIcon.style.background=leg.route_color;stepIcon.style.color="#fff"}
+      row.append(stepIcon);
       const copy=text("div","","step-copy");
       copy.append(text("strong",legLabel(leg)+(leg.route_name?" "+leg.route_name:"")+" \u00b7 "+mins(leg.duration_seconds)),
                   text("small",fromName+" \u2192 "+toName+(leg.route_long_name?" \u00b7 "+leg.route_long_name:"")));
