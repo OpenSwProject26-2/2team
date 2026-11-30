@@ -181,3 +181,10 @@ body[data-routing-mode="strike"] .comparison{border-color:#aad8c8}
 /* 모드 안내(파업 교통망 · 제외 N개 노선 …)는 문제가 있을 때(.error)만 */
 #mode-note:not(.error){display:none}
 #message:empty,#map-hint-detail:empty{display:none}
+/* 공항버스, 그리고 노선 구분이 비어 있는 버스는 시내버스처럼 보인다("미분류" 표기 없음) */
+.result-segment.bus.airport{background:#2f6fb0}
+.result-step.bus.airport .step-icon{background:#e4eef8;color:#2f6fb0}
+.result-step.bus.airport .step-copy strong{color:#2f6fb0}
+.result-segment.bus.unclassified{background:#2461ea}
+.result-step.bus.unclassified .step-icon{background:#e6edff;color:#2461ea}
+.result-step.bus.unclassified .step-copy strong{color:#2459c1}

@@ -1,6 +1,7 @@
 """Classify bus legs from prepared GTFS route metadata."""
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 import zipfile
@@ -16,6 +17,15 @@ def classify_bus(route: dict[str, str]) -> str:
     if "\ub9c8\uc744" in description:
         return "village"
     if any(word in description for word in ("\uac04\uc120", "\uc9c0\uc120", "\uc21c\ud658", "\uad11\uc5ed", "\uc2dc\ub0b4")):
+        return "city"
+    # 노선 구분이 "미확인"으로 들어온 서울 버스(공항버스·갈래·출근·맞춤·마을 변형)를 번호로 나눈다.
+    # 시민 화면에는 "미분류"를 보이지 않는다.
+    name = (route.get("route_short_name") or "").strip()
+    if re.fullmatch(r"6\d{3}[A-Z]?", name):
+        return "airport"
+    if re.match(r"[가-힣]+(A?\d)", name) and not re.match(r"\d", name):
+        return "village"
+    if name:
         return "city"
     return "unclassified"
 

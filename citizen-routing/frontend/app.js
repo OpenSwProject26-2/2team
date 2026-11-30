@@ -2,7 +2,7 @@ import * as maplibregl from "/vendor/maplibre-gl.mjs";
 const $ = id => document.getElementById(id);
 const state = {origin:null,destination:null,active:"origin",routes:[],selected:0,sortMode:"optimal",markers:[],routeMarkers:[],routeEndpoints:null,mode:"normal",status:null,comparison:null,requestId:0,hasSearched:false};
 const colors = {walk:"#a6b2b6",bus:"#2461ea",shuttle:"#0f9b87",subway:"#8645dc"};
-const busColors = {city:"#2461ea",gyeonggi:"#ff9d1e",village:"#0aa86c",unclassified:"#718198"};
+const busColors = {city:"#2461ea",gyeonggi:"#ff9d1e",village:"#0aa86c",airport:"#2f6fb0",unclassified:"#2461ea"};
 const legColor=leg=>leg.kind==="bus"?(busColors[leg.bus_category]||busColors.unclassified):(colors[leg.kind]||"#546d68");
 const map = new maplibregl.Map({container:"map",style:"/citizen-map-style.json",center:[126.97,37.54],zoom:11});
 map.addControl(new maplibregl.NavigationControl(),"top-right");
@@ -290,7 +290,7 @@ const modeInfo={
   subway:{label:"\uc9c0\ud558\ucca0",icon:"\ud83d\ude87"},
   shuttle:{label:"\ub300\uccb4 \uc154\ud2c0",icon:"\ud83d\ude8c"}
 };
-const busCategoryLabels={village:"\ub9c8\uc744\ubc84\uc2a4",city:"\uc2dc\ub0b4\ubc84\uc2a4",gyeonggi:"\uacbd\uae30\ubc84\uc2a4",unclassified:"\ubbf8\ubd84\ub958"};
+const busCategoryLabels={village:"\ub9c8\uc744\ubc84\uc2a4",city:"\uc2dc\ub0b4\ubc84\uc2a4",gyeonggi:"\uacbd\uae30\ubc84\uc2a4",airport:"공항버스",unclassified:"버스"};
 const legLabel=leg=>leg.kind==="bus"?(busCategoryLabels[leg.bus_category]||busCategoryLabels.unclassified):(modeInfo[leg.kind]?.label||leg.kind);
 const timeLabel=value=>new Date(value).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
 const routePlaceLabel=place=>place?.source==="coordinate"?place.lat.toFixed(5)+", "+place.lon.toFixed(5):place?.name||"\uc704\uce58 \ubbf8\uc9c0\uc815";
