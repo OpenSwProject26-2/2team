@@ -86,3 +86,11 @@
 
 /* 머리줄: 설정 변경·초기화 단추와 자료 출처(A GTFS) 표시는 쓰지 않아 숨긴다(11/30) */
 #compareToggle,#resetAll,#dataSourceChip{display:none!important}
+
+/* 왼쪽 설정: 운행 조건 접이식 제거, 지도 설정 아래에 충족률·형평성 곡선(지도 위에 떠 있지 않게) */
+#operationAccordion{display:none!important}
+.pp-slot:empty{display:none}
+.pp-slot{border-top:1px solid #e8ecf3}
+.pp-slot .pp-root{margin:0!important;float:none}
+.pp-slot .pp-root .pp{width:100%;border:0;border-radius:0;box-shadow:none;background:transparent;padding:12px 17px 10px}
+.pp-slot .pp-root .pp-open{margin:10px 17px}
