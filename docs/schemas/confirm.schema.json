@@ -40,7 +40,7 @@
               "properties": {
                 "scenario": {"$ref": "#/$defs/file"}, "plan": {"$ref": "#/$defs/file"},
                 "timetable": {"$ref": "#/$defs/file"}, "m07_report": {"$ref": "#/$defs/file"},
-                "stops": {"$ref": "#/$defs/file"}}}
+                "stops": {"$ref": "#/$defs/file"}, "shapes": {"$ref": "#/$defs/file"}}}
   },
   "$defs": {
     "file": {"type": "object", "additionalProperties": false, "required": ["path", "sha256"],

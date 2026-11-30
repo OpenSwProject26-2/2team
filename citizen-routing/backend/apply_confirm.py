@@ -36,6 +36,7 @@ from .shuttle_export import export_checked
 ROOT = Path(__file__).resolve().parents[1]
 KST = timezone(timedelta(hours=9))
 FILES = ("scenario", "plan", "timetable", "m07_report", "stops")
+OPTIONAL_FILES = ("shapes",)   # 노선별 도로 모양(있으면 셔틀 GTFS shapes.txt)
 MAX_CLOSING_S = 300
 SLOW_BUILD_S = 300
 OTP_IMAGE = "docker.io/opentripplanner/opentripplanner:2.10.0"
@@ -103,7 +104,7 @@ def load_confirm(confirm_root: Path, gu: str, confirm_id: str | None = None) -> 
         raise ConfirmError("CONFIRM_INVALID", "confirm.json에 files가 없습니다.")
     paths, mismatched = {}, []
     base = directory.resolve()
-    for name in FILES:
+    for name in FILES + tuple(n for n in OPTIONAL_FILES if n in files):
         if name not in files:
             raise ConfirmError("CONFIRM_INVALID", f"confirm.json files에 {name}이 없습니다.")
         rel, expected = _file_entry(name, files[name])
@@ -137,8 +138,9 @@ def plan_key(confirm: dict) -> str:
 
 
 def bundle_hashes(confirm: dict) -> dict[str, str]:
-    """확정 묶음 다섯 파일의 sha256(confirm.json files). 그래프 셔틀 입력과 대조한다."""
-    return {name: _file_entry(name, confirm["files"][name])[1].lower() for name in FILES}
+    """확정 묶음 파일(다섯 + 있으면 shapes)의 sha256(confirm.json files). 그래프 셔틀 입력과 대조한다."""
+    names = FILES + tuple(n for n in OPTIONAL_FILES if n in confirm["files"])
+    return {name: _file_entry(name, confirm["files"][name])[1].lower() for name in names}
 
 
 def check_loops(bundle: dict, max_closing_s: int = MAX_CLOSING_S) -> dict:
@@ -474,7 +476,7 @@ class Applier:
                 p = bundle["paths"]
                 meta = export_checked(p["scenario"], p["plan"], p["timetable"], p["m07_report"],
                                       p["stops"], export_dir, demo=False, service_date=service_date,
-                                      confirm=confirm)
+                                      confirm=confirm, shapes_path=p.get("shapes"))
                 meta["service_date_rule"] = rule
                 label_shuttle_routes(export_dir, p["timetable"])
                 write_json(export_dir / "shuttle-meta.json", meta)

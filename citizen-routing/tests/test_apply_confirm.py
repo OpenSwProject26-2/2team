@@ -197,6 +197,25 @@ class ApplyStateTests(unittest.TestCase):
         self.assertEqual(manifest["excluded_route_ids"], ["r1"])
         self.assertEqual(result["graph_version"], manifest["version"])
 
+    def test_bundle_shapes_become_shuttle_shapes_txt(self):
+        write_bundle(self.env.confirm_root, "c1", shapes=True)
+        bundle = ac.load_confirm(self.env.confirm_root, "guro")
+        self.assertIn("shapes", bundle["paths"])
+        self.assertIn("shapes", ac.bundle_hashes(bundle["confirm"]))
+        ac.Applier(self.env.config(), FakeRunner()).run()
+        self.assertEqual(self.status()["state"], "done")
+        graph_dir = Path(ac.read_active(self.env.runtime)["dir"])
+        shapes = list(graph_dir.rglob("shapes.txt")) + [p for p in graph_dir.rglob("*.zip")]
+        self.assertTrue(shapes, "그래프 입력에 셔틀 shapes가 없음")
+        manifest = json.loads((graph_dir / "manifest.json").read_text(encoding="utf-8"))
+        self.assertTrue((manifest.get("shuttle_stats") or {}).get("shapes"))
+
+    def test_bundle_shapes_hash_mismatch_is_rejected(self):
+        out = write_bundle(self.env.confirm_root, "c1", shapes=True)
+        (out / "shapes.json").write_text("{}", encoding="utf-8")
+        with self.assertRaises(ac.ConfirmError):
+            ac.load_confirm(self.env.confirm_root, "guro")
+
     def test_failed_build_keeps_previous_graph(self):
         write_bundle(self.env.confirm_root, "c1")
         ac.Applier(self.env.config(), FakeRunner()).run()

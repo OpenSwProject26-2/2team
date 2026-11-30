@@ -5,6 +5,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -43,13 +44,64 @@ def stop_data(path: Path) -> tuple[dict[str, tuple[float, float]], dict[str, str
     return coords, names
 
 
+def add_shapes(output: Path, shapes_path: Path, coords: dict[str, tuple[float, float]],
+               tolerance_m: float = 80.0) -> dict:
+    """노선별 실제 도로 모양(shapes.json: routes[{route_id, shape[[lat,lon],...]}])을 shapes.txt로 쓰고
+    trips.txt에 shape_id를 붙인다. 운행의 정류장이 모양에서 tolerance_m 안에 없으면 그 노선은 붙이지 않는다
+    (시민 화면은 그 노선을 정차점 연결선으로 그린다). M05 GTFS 왕복 확인이 끝난 뒤에 부른다."""
+    doc = json.loads(shapes_path.read_text(encoding="utf-8-sig"))
+    shapes = {r["route_id"]: r["shape"] for r in doc.get("routes") or []
+              if isinstance(r.get("shape"), list) and len(r["shape"]) >= 2}
+    with (output / "trips.txt").open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        trip_fields, trips = list(reader.fieldnames or ()), list(reader)
+    route_stops: dict[str, set[str]] = {}
+    trip_route = {t["trip_id"]: t["route_id"] for t in trips}
+    with (output / "stop_times.txt").open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            route_stops.setdefault(trip_route.get(row["trip_id"], ""), set()).add(row["stop_id"])
+
+    def near(stop: str, line: list) -> bool:
+        lat, lon = coords[stop]
+        k = 111320 * math.cos(math.radians(lat))
+        px, py = lon * k, lat * 110574
+        for (a1, o1), (a2, o2) in zip(line, line[1:]):
+            ax, ay, bx, by = o1 * k, a1 * 110574, o2 * k, a2 * 110574
+            dx, dy = bx - ax, by - ay
+            t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+            if math.hypot(px - ax - t * dx, py - ay - t * dy) <= tolerance_m:
+                return True
+        return False
+
+    used = {rid for rid, line in shapes.items()
+            if rid in route_stops and all(near(s, line) for s in route_stops[rid] if s in coords)}
+    if not used:
+        return {"routes": 0, "skipped": sorted(shapes)}
+    with (output / "shapes.txt").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"])
+        for rid in sorted(used):
+            for n, (lat, lon) in enumerate(shapes[rid]):
+                writer.writerow([rid, f"{float(lat):.6f}", f"{float(lon):.6f}", n])
+    if "shape_id" not in trip_fields:
+        trip_fields.append("shape_id")
+    for trip in trips:
+        trip["shape_id"] = trip["route_id"] if trip["route_id"] in used else ""
+    with (output / "trips.txt").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=trip_fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(trips)
+    return {"routes": len(used), "skipped": sorted(set(shapes) - used)}
+
+
 def export_checked(scenario_path: Path, plan_path: Path, timetable_path: Path,
                    report_path: Path, stops_path: Path, output: Path,
                    demo: bool = False, service_date: str | None = None,
-                   confirm: dict | None = None) -> dict:
+                   confirm: dict | None = None, shapes_path: Path | None = None) -> dict:
     """confirm이 있으면 운영자 확정 묶음으로 보고 draft 운행안도 받는다(--demo 아님).
 
     service_date를 주면 GTFS 운행일을 그 날짜로 쓰고 원래 시뮬레이션 날짜는 메타에 남긴다.
+    shapes_path(확정 묶음 shapes.json)를 주면 노선 모양(shapes.txt)을 붙인다.
     """
     scenario_raw = json.loads(scenario_path.read_text(encoding="utf-8-sig"))
     plan_raw = json.loads(plan_path.read_text(encoding="utf-8-sig"))
@@ -90,6 +142,9 @@ def export_checked(scenario_path: Path, plan_path: Path, timetable_path: Path,
     roundtrip = read_gtfs(output)
     if roundtrip["feed_version"] != f"{timetable.plan_id}@{timetable.plan_revision}":
         raise FeedError("GTFS 왕복 확인에서 운행안 버전이 달라졌습니다.")
+    shape_stats = add_shapes(output, shapes_path, coords) if shapes_path else None
+    if shape_stats and shape_stats["routes"]:
+        stats = validate(read_feed(output))
     meta = {
         "plan_id": timetable.plan_id, "revision": timetable.plan_revision,
         "network_snapshot_id": scenario_raw["network_snapshot_id"],
@@ -102,9 +157,11 @@ def export_checked(scenario_path: Path, plan_path: Path, timetable_path: Path,
                 "not_run_checks": report.get("not_run_checks"),
                 "not_verified_checks": report.get("not_verified_checks")},
         "stats": stats,
+        "shapes": shape_stats,
         "input_sha256": {name: sha(path) for name, path in (
             ("scenario", scenario_path), ("plan", plan_path),
-            ("timetable", timetable_path), ("m07_report", report_path), ("stops", stops_path))},
+            ("timetable", timetable_path), ("m07_report", report_path), ("stops", stops_path))
+            + ((("shapes", shapes_path),) if shapes_path else ())},
     }
     if confirm:
         meta["confirm"] = {key: confirm.get(key) for key in (
@@ -118,9 +175,10 @@ def main() -> None:
     for name in ("scenario", "plan", "timetable", "m07-report", "stops", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--demo", action="store_true")
+    parser.add_argument("--shapes", type=Path, default=None, help="노선별 도로 모양 JSON(확정 묶음 shapes.json)")
     args = parser.parse_args()
     meta = export_checked(args.scenario, args.plan, args.timetable, args.m07_report,
-                          args.stops, args.out, args.demo)
+                          args.stops, args.out, args.demo, shapes_path=args.shapes)
     print(json.dumps({"plan_id": meta["plan_id"], "revision": meta["revision"],
                       "source_kind": meta["source_kind"], "stats": meta["stats"]}, ensure_ascii=False))
 

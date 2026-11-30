@@ -41,6 +41,9 @@ RULE = "same_line-w400"
 CLOSE_MAX_S = 300                       # 고리 닫는 빈 차 구간 상한(초) — 순환 운행 규칙
 FILES = {"scenario": "scenario.json", "plan": "plan.json", "timetable": "timetable.json",
          "m07_report": "verifier_report.json", "stops": "stops.csv"}
+# 선택 파일: 노선별 실제 도로 모양(파이프라인 export의 shape). 시민 셔틀 GTFS의 shapes.txt가 된다.
+# 없거나 정류장 순서가 운행안과 다르면 그 노선은 빼고, 시민 쪽은 정차점 연결선으로 그린다.
+OPTIONAL_FILES = {"shapes": "shapes.json"}
 
 
 def sha256(p: Path) -> str:
@@ -140,11 +143,15 @@ class ConfirmStore:
         ins = [t for t in timetable.get("trips", []) if t.get("in_service")]
         first = min((t["stop_times"][0]["sched_s"] for t in ins), default=None)
         last = max((t["stop_times"][-1]["sched_s"] for t in ins), default=None)
+        shapes = self._shapes(region, run, plan_ref, raw_plan)
+        check("노선 도로 모양(시민 지도용, 선택)", True,
+              f"{len(shapes['routes'])}/{len(raw_plan.get('routes', []))} 노선" if shapes else "없음 — 정차점 연결선으로 표시")
         bundle_plan = {**raw_plan, "scenario_id": scenario["scenario_id"], "status": "candidate",
                        "source": {"kind": "busstrike.pipeline", "plan_ref": plan_ref, "run_id": run or "default",
                                   "plan_sha256": plan["plan_sha256"]}}
         return {"doc": doc, "plan": plan, "day": day, "files": files, "scenario": scenario, "timetable": timetable,
                 "report": report, "bundle_plan": bundle_plan, "stops_csv": stops["csv"], "checks": checks,
+                "shapes": shapes,
                 "rc": rc, "job": job, "out": out,
                 "summary": {"plan_ref": plan_ref, "algo_name": plan.get("algo_name"), "floors": plan.get("floors"),
                             "fleet": fleet, "routes": plan.get("routes"),
@@ -154,6 +161,34 @@ class ConfirmStore:
                             "metrics": metrics_of(plan, doc.get("demand_total")), "m07": plan.get("m07"),
                             "plan_id": raw_plan.get("plan_id"), "revision": raw_plan.get("revision"),
                             "plan_sha256": plan["plan_sha256"], "run_id": run or "default"}}
+
+    def _shapes(self, region: str, run: str | None, plan_ref: str, raw_plan: dict) -> dict | None:
+        """곡선 안의 export(export/<plan id>.json)에서 노선별 도로 모양을 꺼낸다.
+        정류장 순서가 운행안과 같은 노선만 쓴다(다르면 그 노선은 뺀다)."""
+        try:
+            ex = self.pareto.export(region, plan_ref, run or None)
+        except Exception:  # noqa: BLE001 — 모양은 선택 자료라 확정을 막지 않는다
+            return None
+        if ex.get("status") != "available":
+            return None
+        by_id = {r.get("route_id"): r for r in ex.get("routes") or []}
+        out = []
+        for route in raw_plan.get("routes") or []:
+            e = by_id.get(route.get("route_id"))
+            if not e:
+                continue
+            stops = e.get("stops")
+            stops = json.loads(stops) if isinstance(stops, str) else stops or []
+            shape = e.get("shape")
+            shape = json.loads(shape) if isinstance(shape, str) else shape or []
+            if [s.get("stop_id") for s in stops] != list(route.get("stops") or []) or len(shape) < 2:
+                continue
+            out.append({"route_id": route["route_id"],
+                        "shape": [[round(float(a), 6), round(float(o), 6)] for a, o in shape],
+                        "straight": str(e.get("shape_straight", "0")) in ("1", "True", "true")})
+        if not out:
+            return None
+        return {"schema_version": 1, "coords": "lat,lon", "source": "busstrike.pipeline export shape", "routes": out}
 
     def _stops(self, region: str, timetable: dict) -> dict:
         used = sorted({x["stop_id"] for t in timetable.get("trips", []) if t.get("in_service") for x in t["stop_times"]})
@@ -178,7 +213,11 @@ class ConfirmStore:
         shutil.copyfile(g["files"]["timetable"], d / FILES["timetable"])
         shutil.copyfile(g["files"]["m07_report"], d / FILES["m07_report"])
         (d / FILES["stops"]).write_text(g["stops_csv"], encoding="utf-8")
-        return {k: {"path": v, "sha256": sha256(d / v)} for k, v in FILES.items()}
+        out = {k: {"path": v, "sha256": sha256(d / v)} for k, v in FILES.items()}
+        if g.get("shapes"):
+            (d / OPTIONAL_FILES["shapes"]).write_text(json.dumps(g["shapes"], ensure_ascii=False), encoding="utf-8")
+            out["shapes"] = {"path": OPTIONAL_FILES["shapes"], "sha256": sha256(d / OPTIONAL_FILES["shapes"])}
+        return out
 
     def _shuttle_check(self, d: Path) -> tuple[bool, str, dict | None]:
         """citizen-routing backend.shuttle_export.export_checked를 그대로 부른다(GTFS는 임시 폴더, 바로 지움)."""
@@ -193,8 +232,10 @@ class ConfirmStore:
             return False, f"shuttle_export를 불러오지 못함: {e!r}", None
         tmp = d.parent / (d.name + ".gtfs-check")
         try:
+            shapes = d / OPTIONAL_FILES["shapes"]
             meta = export_checked(d / FILES["scenario"], d / FILES["plan"], d / FILES["timetable"],
-                                  d / FILES["m07_report"], d / FILES["stops"], tmp, demo=False)
+                                  d / FILES["m07_report"], d / FILES["stops"], tmp, demo=False,
+                                  shapes_path=shapes if shapes.is_file() else None)
             return True, f"셔틀 GTFS 사전 내보내기 통과(정차점 {meta['stats'].get('stops', '?')}개, " \
                          f"운행 {meta['stats'].get('trips', '?')}회)", {"stats": meta.get("stats"), "source_kind": meta.get("source_kind")}
         except Exception as e:  # noqa: BLE001 — 검사 실패 사유를 화면에
