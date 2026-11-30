@@ -83,3 +83,6 @@
 .ms-citizen[data-state="failed"], #cfCitizen[data-state="failed"] { color: #b42318; }
 /* 지도·관측 화면 진입점 없앰(11/27): 관측 전용 머리줄 조작(합성 DEMO ↔ A GTFS 관측 자료 전환)과 돌아가기 단추를 숨긴다. 자료 출처는 오른쪽 칩으로 보인다 */
 .app.lab-active.sim-active #dataModeControls,.app #simModeButton{display:none!important}
+
+/* 머리줄: 설정 변경·초기화 단추와 자료 출처(A GTFS) 표시는 쓰지 않아 숨긴다(11/30) */
+#compareToggle,#resetAll,#dataSourceChip{display:none!important}

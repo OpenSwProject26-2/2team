@@ -3,7 +3,7 @@
 <head>
 <link href="/vendor/maplibre-gl.css" rel="stylesheet">
 <link href="/lab-panel/pareto_panel.css" rel="stylesheet">
-<link href="/e2e.css?v=20261130-1" rel="stylesheet">
+<link href="/e2e.css?v=20261130-2" rel="stylesheet">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>파업 대응 운영 대시보드 | 실제 지도·합성 데이터</title>
@@ -236,7 +236,7 @@
    <aside class="panel" id="labSidebar" aria-label="지도 설정">
     <div class="panel-head"><h2 class="panel-title">지도 설정</h2><div class="sub" style="margin-top:4px">버스 3종 체크만 버스 영향 수요에 반영됩니다</div></div>
     <section class="float-map-options" aria-label="지도 표시"><h3>지도 표시</h3><div id="floatLayerList">
-      <label><input type="checkbox" data-display="city" checked>시내버스</label><label><input type="checkbox" data-display="gyeonggi" checked>경기버스</label><label><input type="checkbox" data-display="village" checked>마을버스</label><label><input type="checkbox" data-display="metroStops" checked>지하철 표시</label><label><input type="checkbox" data-display="shuttle" checked>대체 셔틀</label><label><input type="checkbox" data-display="observedDemand" checked>운행 버스 승차원</label><label><input type="checkbox" data-display="strike" checked>파업 노선 강조 (노선 지정 필요)</label>
+      <label><input type="checkbox" data-display="city" checked>시내버스</label><label><input type="checkbox" data-display="gyeonggi" checked>경기버스</label><label><input type="checkbox" data-display="village" checked>마을버스</label><label><input type="checkbox" data-display="metroStops" checked>지하철 표시</label><label><input type="checkbox" data-display="shuttle" checked>대체 셔틀</label><label><input type="checkbox" data-display="observedDemand" checked>수요 원</label><label><input type="checkbox" data-display="strike" checked>파업 노선 강조 (노선 지정 필요)</label>
     </div></section>
     <section id="operationAccordion"><button id="operationToggle" type="button" aria-expanded="false" aria-controls="operationBody">운행 조건 <span class="operation-arrow" aria-hidden="true">⌄</span></button><div id="operationBody" class="operation-body-wrap" inert><div class="operation-body"><p class="smalltext">관측 07:30~09:00 추정(07시 집계의 절반 + 08시 전체). 저장된 C/B 평가 구간은 결과 출처에 표시합니다.</p><div id="operationSlot"></div><div id="labRoutesSlot"></div></div></div></section>
     <div id="labControlsSlot"></div>
@@ -283,6 +283,6 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="/app.js"></script>
-<script type="module" src="/e2e.js?v=20261130-1"></script>
+<script type="module" src="/e2e.js?v=20261130-2"></script>
 </body>
 </html>
