@@ -32,7 +32,20 @@ from .d_runjob import SETTINGS, STAGES, now, write_json
 REPO = Path(__file__).resolve().parents[3]
 GU_RE = re.compile(r"^[a-z_]+$")
 RUN_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$")
-ENABLED_GU = {"guro"}                 # 이번 E2E에서 실행할 수 있는 구(나머지는 "준비 중")
+ALL_GU = ("dobong", "dongdaemun", "dongjak", "eunpyeong", "gangbuk", "gangdong", "gangnam", "gangseo", "geumcheon", "guro",
+          "gwanak", "gwangjin", "jongno", "jung", "jungnang", "mapo", "nowon", "seocho", "seodaemun", "seongbuk",
+          "seongdong", "songpa", "yangcheon", "yeongdeungpo", "yongsan")   # 서울 25개 구
+
+
+def inputs_ready(gu: str, paths) -> bool:
+    """그 구의 필수 입력 파일(assemble.items, 실험 주간)이 모두 있으면 실행할 수 있다(파일 존재만 본다)."""
+    from busstrike.data.assemble import AssembleError, items
+    if not paths:
+        return False
+    try:
+        return all(it.path.is_file() for it in items(gu, paths, list(EXP_WEEK)) if it.required)
+    except (AssembleError, OSError, ValueError):
+        return False
 EXP_WEEK = ("20261026", "20261027", "20261028", "20261029", "20261030")
 DEFAULT_EST = {"quick": {"assemble": 60, "generate": 600, "allocate": 60, "simulate": 120, "verify": 2,
                          "allocate2": 120, "simulate2": 150, "verify2": 2, "metrics": 30},
@@ -76,8 +89,10 @@ def normalize_input(req: dict, paths) -> dict:
     gu = str(req.get("gu") or req.get("region") or "")
     if not GU_RE.match(gu):
         raise DataError("INPUT_INVALID", "구 ID가 잘못되었습니다.")
-    if gu not in ENABLED_GU:
-        raise DataError("OUT_OF_SCOPE", f"{gu}: 준비 중(이번엔 구로만 실행할 수 있습니다).")
+    if gu not in ALL_GU:
+        raise DataError("INPUT_INVALID", f"{gu}: 서울 25개 구가 아닙니다.")
+    if not inputs_ready(gu, paths):
+        raise DataError("INPUT_INVALID", f"{gu}: 입력 자료가 없습니다(region_all·sweep·muni07·osm, config/local_paths.toml 경로 확인).")
     setting = req.get("setting", "quick")
     if setting not in SETTINGS:
         raise DataError("INPUT_INVALID", "실행 설정은 quick(빠른) 또는 full(전체)입니다.")

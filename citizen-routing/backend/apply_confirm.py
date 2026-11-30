@@ -18,6 +18,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -527,7 +528,7 @@ class Applier:
                     os.replace(staging, build_dir)
                     self.status["slow"] = seconds > SLOW_BUILD_S
                     entry["message"] = f"빌드 {seconds:.0f}초"
-                info = {"build_id": build_dir.name, "version": manifest["version"],
+                info = {"build_id": build_dir.name, "version": manifest["version"], "gu": confirm.get("gu"),
                         "confirm_id": confirm["confirm_id"], "plan_id": confirm["plan_id"],
                         "revision": confirm["revision"], "plan_sha256": confirm.get("plan_sha256"),
                         "plan_key": plan_key(confirm), "bundle_sha256": bundle_hashes(confirm),
@@ -588,7 +589,7 @@ class Applier:
                 self.runner.stop(handle)
                 raise ConfirmError("OTP_START_TIMEOUT", "새 파업 OTP가 제시간에 응답하지 않았습니다. 이전 그래프를 유지합니다.")
             time.sleep(2)
-        active = {**{k: info.get(k) for k in ("build_id", "version", "confirm_id", "plan_id", "revision",
+        active = {**{k: info.get(k) for k in ("build_id", "version", "gu", "confirm_id", "plan_id", "revision",
                                               "plan_sha256", "plan_key", "algo_name", "confirmed_at", "m07",
                                               "service_date")},
                   "dir": str(build_dir), "url": url, "port": port, "slot": slot, "handle": handle,
@@ -629,10 +630,18 @@ class Applier:
                 shutil.rmtree(stale, ignore_errors=True)
 
 
+GU_RE = re.compile(r"^[a-z_]{2,20}$")
+
+
 def spawn(config_path: Path, runtime: Path, confirm_id: str | None = None,
-          prebuilt_only: bool = False, switch: str | None = None) -> int:
-    """서버에서 반영 작업을 별도 프로세스로 띄운다(서버를 다시 켜도 상태 파일이 남는다)."""
+          prebuilt_only: bool = False, switch: str | None = None, gu: str | None = None) -> int:
+    """서버에서 반영 작업을 별도 프로세스로 띄운다(서버를 다시 켜도 상태 파일이 남는다).
+    gu를 주면 설정의 gu 대신 그 구의 확정 묶음(<confirm_root>/<gu>/)을 반영한다."""
     command = [sys.executable, "-B", "-m", "backend.apply_confirm", "--config", str(config_path)]
+    if gu:
+        if not GU_RE.match(gu):
+            raise ValueError("gu가 잘못되었습니다.")
+        command += ["--gu", gu]
     if confirm_id:
         command += ["--confirm-id", confirm_id]
     if prebuilt_only:
@@ -662,8 +671,13 @@ def main() -> None:
     parser.add_argument("--confirm-id")
     parser.add_argument("--prebuilt-only", action="store_true")
     parser.add_argument("--switch", help="보관된 build_id로 파업 OTP만 바꾼다")
+    parser.add_argument("--gu", help="반영할 구(기본: 설정의 gu)")
     args = parser.parse_args()
     config = ApplyConfig.from_file(args.config)
+    if args.gu:
+        if not GU_RE.match(args.gu):
+            parser.error("--gu가 잘못되었습니다.")
+        config.gu = args.gu
     raw = json.loads(args.config.read_text(encoding="utf-8"))
     runner = DockerRunner(prefix=raw.get("container_prefix", "citizen-e2e"),
                           build_heap=raw.get("build_heap", "6g"), serve_heap=raw.get("serve_heap", "4g"))

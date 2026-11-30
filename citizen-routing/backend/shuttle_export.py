@@ -48,7 +48,8 @@ def add_shapes(output: Path, shapes_path: Path, coords: dict[str, tuple[float, f
                tolerance_m: float = 80.0) -> dict:
     """노선별 실제 도로 모양(shapes.json: routes[{route_id, shape[[lat,lon],...]}])을 shapes.txt로 쓰고
     trips.txt에 shape_id를 붙인다. 운행의 정류장이 모양에서 tolerance_m 안에 없으면 그 노선은 붙이지 않는다
-    (시민 화면은 그 노선을 정차점 연결선으로 그린다). M05 GTFS 왕복 확인이 끝난 뒤에 부른다."""
+    (그 노선은 정차점을 잇는 모양을 대신 넣어, 시민 화면에서 지금처럼 정차점 연결선으로 보인다.
+    GTFS 검사상 shapes.txt가 있으면 모든 운행에 shape_id가 있어야 한다). M05 GTFS 왕복 확인이 끝난 뒤에 부른다."""
     doc = json.loads(shapes_path.read_text(encoding="utf-8-sig"))
     shapes = {r["route_id"]: r["shape"] for r in doc.get("routes") or []
               if isinstance(r.get("shape"), list) and len(r["shape"]) >= 2}
@@ -57,9 +58,11 @@ def add_shapes(output: Path, shapes_path: Path, coords: dict[str, tuple[float, f
         trip_fields, trips = list(reader.fieldnames or ()), list(reader)
     route_stops: dict[str, set[str]] = {}
     trip_route = {t["trip_id"]: t["route_id"] for t in trips}
+    trip_calls: dict[str, list[tuple[int, str]]] = {}
     with (output / "stop_times.txt").open(encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
             route_stops.setdefault(trip_route.get(row["trip_id"], ""), set()).add(row["stop_id"])
+            trip_calls.setdefault(row["trip_id"], []).append((int(row["stop_sequence"]), row["stop_id"]))
 
     def near(stop: str, line: list) -> bool:
         lat, lon = coords[stop]
@@ -77,21 +80,30 @@ def add_shapes(output: Path, shapes_path: Path, coords: dict[str, tuple[float, f
             if rid in route_stops and all(near(s, line) for s in route_stops[rid] if s in coords)}
     if not used:
         return {"routes": 0, "skipped": sorted(shapes)}
+    lines = {rid: [(float(a), float(o)) for a, o in shapes[rid]] for rid in used}
+    fallback: dict[tuple[str, ...], str] = {}
+    for trip in trips:
+        if trip["route_id"] in used:
+            trip["shape_id"] = trip["route_id"]
+            continue
+        pattern = tuple(s for _, s in sorted(trip_calls.get(trip["trip_id"], [])))
+        if pattern not in fallback:
+            fallback[pattern] = f"{trip['route_id']}-stops-{len(fallback) + 1}"
+            lines[fallback[pattern]] = [coords[s] for s in pattern if s in coords]
+        trip["shape_id"] = fallback[pattern]
     with (output / "shapes.txt").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"])
-        for rid in sorted(used):
-            for n, (lat, lon) in enumerate(shapes[rid]):
-                writer.writerow([rid, f"{float(lat):.6f}", f"{float(lon):.6f}", n])
+        for sid in sorted(lines):
+            for n, (lat, lon) in enumerate(lines[sid]):
+                writer.writerow([sid, f"{lat:.6f}", f"{lon:.6f}", n])
     if "shape_id" not in trip_fields:
         trip_fields.append("shape_id")
-    for trip in trips:
-        trip["shape_id"] = trip["route_id"] if trip["route_id"] in used else ""
     with (output / "trips.txt").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=trip_fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(trips)
-    return {"routes": len(used), "skipped": sorted(set(shapes) - used)}
+    return {"routes": len(used), "skipped": sorted((set(route_stops) - {""}) - used)}
 
 
 def export_checked(scenario_path: Path, plan_path: Path, timetable_path: Path,

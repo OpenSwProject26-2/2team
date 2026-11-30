@@ -629,18 +629,16 @@ def make_handler(store: Store, simulation: SimulationStore | None = None, lab=No
 
 def _runs_config(runs, confirms, local_paths) -> dict:
     """입력 화면이 쓰는 고정 값: 구 목록(실행 가능 여부), 기본 대수, 날짜 범위, 미리 계산된 결과, 시민 화면 주소."""
-    from .d_runs import ENABLED_GU, EXP_WEEK
+    from .d_runs import ALL_GU, EXP_WEEK, inputs_ready
     from busstrike.data.assemble import muni_fleet
-    gus = ["dobong", "dongdaemun", "dongjak", "eunpyeong", "gangbuk", "gangdong", "gangnam", "gangseo", "geumcheon", "guro",
-           "gwanak", "gwangjin", "jongno", "jung", "jungnang", "mapo", "nowon", "seocho", "seodaemun", "seongbuk",
-           "seongdong", "songpa", "yangcheon", "yeongdeungpo", "yongsan"]
     lp = local_paths
+    ready = {g: inputs_ready(g, lp) for g in ALL_GU}
     pre = (lp.precomputed_root if lp else None)
     return {"status": "available" if runs is not None and runs.available() else "unavailable",
             "config": getattr(lp, "source", "") or None,
-            "gus": [{"id": g, "enabled": g in ENABLED_GU,
-                     "default_fleet": muni_fleet(g, lp) if (lp and g in ENABLED_GU) else None,
-                     "precomputed": bool(pre and (pre / g / "pareto.json").is_file())} for g in gus],
+            "gus": [{"id": g, "enabled": ready[g],
+                     "default_fleet": muni_fleet(g, lp) if (lp and ready[g]) else None,
+                     "precomputed": bool(pre and (pre / g / "pareto.json").is_file())} for g in ALL_GU],
             "demand_days": list(EXP_WEEK), "eval_choices": list(EXP_WEEK), "quick_eval_days": ["20261028"],
             "test_week": ["20261102", "20261103", "20261104", "20261105", "20261106"],
             "strike_seed": 20261121, "confirm": confirms is not None and confirms.root is not None,

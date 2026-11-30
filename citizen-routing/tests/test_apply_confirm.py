@@ -210,11 +210,31 @@ class ApplyStateTests(unittest.TestCase):
         manifest = json.loads((graph_dir / "manifest.json").read_text(encoding="utf-8"))
         self.assertTrue((manifest.get("shuttle_stats") or {}).get("shapes"))
 
+    def test_shape_far_from_stops_falls_back_to_stop_line(self):
+        import hashlib
+        out = write_bundle(self.env.confirm_root, "c1", shapes=True)
+        (out / "shapes.json").write_text(json.dumps({"schema_version": 1, "coords": "lat,lon", "routes": [
+            {"route_id": "r01", "shape": [[37.6, 127.1], [37.61, 127.1]], "straight": False}]}), encoding="utf-8")
+        doc = json.loads((out / "confirm.json").read_text(encoding="utf-8"))
+        doc["files"]["shapes"]["sha256"] = hashlib.sha256((out / "shapes.json").read_bytes()).hexdigest()
+        (out / "confirm.json").write_text(json.dumps(doc), encoding="utf-8")
+        ac.Applier(self.env.config(), FakeRunner()).run()
+        self.assertEqual(self.status()["state"], "done")       # 모든 운행에 shape_id(정류장 연결 모양)가 있어 GTFS 검사 통과
+
     def test_bundle_shapes_hash_mismatch_is_rejected(self):
         out = write_bundle(self.env.confirm_root, "c1", shapes=True)
         (out / "shapes.json").write_text("{}", encoding="utf-8")
         with self.assertRaises(ac.ConfirmError):
             ac.load_confirm(self.env.confirm_root, "guro")
+
+    def test_other_gu_bundle_is_applied_when_asked(self):
+        write_bundle(self.env.confirm_root, "c9", gu="gangseo")
+        config = self.env.config()
+        config.gu = "gangseo"                       # main --gu / 서버 본문 gu와 같은 경로
+        ac.Applier(config, FakeRunner()).run()
+        self.assertEqual(self.status()["state"], "done")
+        active = ac.read_active(self.env.runtime)
+        self.assertEqual((active["gu"], active["confirm_id"]), ("gangseo", "c9"))
 
     def test_failed_build_keeps_previous_graph(self):
         write_bundle(self.env.confirm_root, "c1")

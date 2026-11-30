@@ -147,8 +147,12 @@ def handler(otp_dir: Path, endpoint: str, strike_dir: Path = STRIKE_DIR,
                 if confirm_id is not None and not isinstance(confirm_id, str):
                     self._json(400, {"code": "INPUT_INVALID", "message": "confirm_id는 문자열이어야 합니다."})
                     return
+                gu = body.get("gu")
+                if gu is not None and (not isinstance(gu, str) or not apply_confirm.GU_RE.match(gu)):
+                    self._json(400, {"code": "INPUT_INVALID", "message": "gu가 잘못되었습니다."})
+                    return
                 pid = apply_confirm.spawn(Path(apply_config), runtime, confirm_id,
-                                          bool(body.get("prebuilt_only")))
+                                          bool(body.get("prebuilt_only")), gu=gu)
                 self._json(202, {"state": "started", "pid": pid})
                 return
             if parsed.path == "/api/citizen-routing/apply/switch":

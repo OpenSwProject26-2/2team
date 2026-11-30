@@ -132,6 +132,15 @@ class ApplyApiTests(unittest.TestCase):
         self.assertEqual(status, 409)
         self.assertEqual(body["code"], "APPLY_BUSY")
 
+    def test_apply_rejects_bad_gu(self):
+        cfg = Path(self.tmp.name) / "apply-config.json"
+        cfg.write_text("{}")
+        self.fx.close()
+        self.fx = ServerFixture(Path(self.tmp.name) / "third", apply_config=cfg)
+        status, body = self.fx.call("/api/citizen-routing/apply", "POST", {"gu": "../etc", "confirm_id": "x"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["code"], "INPUT_INVALID")
+
     def test_presets_empty_without_active_build(self):
         status, body = self.fx.call("/api/citizen-routing/presets")
         self.assertEqual((status, body["presets"]), (200, []))
