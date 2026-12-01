@@ -207,7 +207,14 @@ async function loadStatus(){
     $("status").textContent="운행 자료 "+data.service_dates[0]+" ~ "+data.service_dates[1]+" · A 교통망 "+data.existing_stats.routes+"개 노선 · 버전 "+data.version;
     const selectedDate=$("departure").value.slice(0,10);
     if(selectedDate<data.service_dates[0]||selectedDate>data.service_dates[1])$("departure").value=data.service_dates[0]+"T07:00";
-    if(!data.graph_ready||!data.otp_running){$("status").textContent+=" · 일반 모드 OTP를 확인하세요."; $("status").classList.add("error")}
+    $("status").classList.remove("error");
+    const strikeStarting=data.modes?.strike&&data.modes.strike.graph_ready!==false&&data.modes.strike.otp_running===false;
+    if(!data.graph_ready||!data.otp_running||strikeStarting){
+      // 서버를 막 켰을 때는 OTP가 그래프를 읽는 1~2분 동안 응답하지 않는다: 경고 대신 준비 중으로 보이고 다시 확인한다
+      state.statusRetries=(state.statusRetries||0)+1;
+      if(state.statusRetries<=60){$("status").textContent="경로 서버를 준비하고 있습니다. 잠시 후 자동으로 다시 확인합니다.";$("status").classList.add("error");setTimeout(loadStatus,5000)}
+      else{$("status").textContent+=" · 경로 서버(OTP)가 응답하지 않습니다.";$("status").classList.add("error")}
+    }else state.statusRetries=0;
     if(!data.places_ready)$("status").textContent+=" · 건물/시설 검색 색인 없음";
     updateModeUI();
     renderConfirmBanner();
