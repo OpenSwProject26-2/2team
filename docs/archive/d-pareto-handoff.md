@@ -1,6 +1,6 @@
 # 운영자 대시보드 인수인계: 충족률–형평성 경계(파레토 곡선)
 
-2026-11-26 기준. 파이프라인([pipeline.md](pipeline.md))이 내는 `pareto.json`을 운영자 대시보드에 그리려는 사람을 위한 문서다. **대시보드에 어떻게 연결할지(읽는 위치, 화면 구성, 기존 `routegen-results/1` manifest와의 관계)는 대시보드 담당이 정한다.** 이 문서는 파일이 무엇을 담고, 무엇을 그리면 되고, 무엇을 주의해야 하는지만 적는다.
+2026-11-26 기준. 파이프라인([pipeline.md](../design/pipeline.md))이 내는 `pareto.json`을 운영자 대시보드에 그리려는 사람을 위한 문서다. **대시보드에 어떻게 연결할지(읽는 위치, 화면 구성, 기존 `routegen-results/1` manifest와의 관계)는 대시보드 담당이 정한다.** 이 문서는 파일이 무엇을 담고, 무엇을 그리면 되고, 무엇을 주의해야 하는지만 적는다.
 
 ## 1. 한 줄 요약
 
@@ -100,4 +100,4 @@ PYTHONPATH=src python3 -m busstrike.pipeline --gu guro --strike 1.0 --fleet 11 -
   --data-root <W> --sweep <W>/routegen_integrated/improve_1122/final/all25/guro/sweep \
   --muni <W>/routegen_integrated/improve_1122/final/all25/guro/muni07 --out <결과 폴더>
 ```
-`--stages pareto,export`만 주면 이미 끝난 평가로 pareto.json과 export만 다시 만든다. 형식이 바뀌면 [pipeline.md](pipeline.md) 5절과 이 문서를 같이 고친다. 문의: 파이프라인 담당(routegen).
+`--stages pareto,export`만 주면 이미 끝난 평가로 pareto.json과 export만 다시 만든다. 형식이 바뀌면 [pipeline.md](../design/pipeline.md) 5절과 이 문서를 같이 고친다. 문의: 파이프라인 담당(routegen).

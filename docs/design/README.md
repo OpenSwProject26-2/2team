@@ -33,26 +33,26 @@
 | [d-simulation-contract.md](d-simulation-contract.md) | 대시보드가 읽는 시뮬레이션 결과 계약 |
 | [d-transport-demand-contract.md](d-transport-demand-contract.md) | 교통수단 제외 조건별 정류장 수요 계약 |
 
-## 작업 기록 · 인수인계
+## 작업 기록 · 인수인계 (`docs/archive/`)
 
-개발 중에 남긴 기록입니다. 당시 상태를 적은 것이라 지금 코드와 다를 수 있습니다.
+개발 중에 남긴 기록이라 [docs/archive](../archive/)로 옮겼습니다. 당시 상태를 적은 것이라 지금 코드와 다를 수 있습니다.
 
 | 문서 | 내용 |
 | --- | --- |
-| [simulator-brief.md](simulator-brief.md) · [simulator-progress.md](simulator-progress.md) | M05 시뮬레이터 요약 · 진행 기록 |
-| [routegen-v2.md](routegen-v2.md) | 노선 생성기 v2(통합 설계 문서로 옮김) |
-| [d-operator-dashboard-plan.md](d-operator-dashboard-plan.md) | 운영자 대시보드 · 경로 서비스 개발 계획 |
-| [d-operator-dashboard-handoff.md](d-operator-dashboard-handoff.md) | 운영자 지도 1차 로컬 구현 인수인계 |
-| [d-dashboard-pr-handoff.md](d-dashboard-pr-handoff.md) | 운영자 대시보드 PR 인수인계 |
-| [d-pareto-handoff.md](d-pareto-handoff.md) | 충족률–형평성 경계(파레토 곡선) 인수인계 |
-| [d-next-steps-and-pr-plan.md](d-next-steps-and-pr-plan.md) | 구현 현황 · 후속 개발 및 PR 계획 |
-| [d-dashboard-data-inventory.md](d-dashboard-data-inventory.md) | 운영자 지도 데이터 사용 내역 |
-| [d-real-transit-demand.md](d-real-transit-demand.md) | 실제 교통 수요 연결 |
-| [d-transit-data-integration.md](d-transit-data-integration.md) | 교통 데이터 로컬 연동 |
-| [d-observed-time-window.md](d-observed-time-window.md) | 관측 시간대 07:30~09:00 |
-| [d-scenario-reproducibility.md](d-scenario-reproducibility.md) | 합성 시나리오 재현과 외부 데이터 경계 |
-| [d-simulation-service.md](d-simulation-service.md) | 운영자 · 시민 시뮬레이션 연동 |
-| [d-bus-road-geometry-audit.md](d-bus-road-geometry-audit.md) | 버스 선형 · 파업 · 셔틀 데이터 점검 |
-| [d-roadnet-route-geometry.md](d-roadnet-route-geometry.md) | 운영자 버스 선형에 RoadNet 경로 사용 |
-| [d-roadnet-other-districts.md](d-roadnet-other-districts.md) | 다른 자치구 도로 선형과 역 번호 |
-| [d-gbis-official-geometry.md](d-gbis-official-geometry.md) | 경기버스 공식 선형 연결 |
+| [simulator-brief.md](../archive/simulator-brief.md) · [simulator-progress.md](../archive/simulator-progress.md) | M05 시뮬레이터 요약 · 진행 기록 |
+| [routegen-v2.md](../archive/routegen-v2.md) | 노선 생성기 v2(통합 설계 문서로 옮김) |
+| [d-operator-dashboard-plan.md](../archive/d-operator-dashboard-plan.md) | 운영자 대시보드 · 경로 서비스 개발 계획 |
+| [d-operator-dashboard-handoff.md](../archive/d-operator-dashboard-handoff.md) | 운영자 지도 1차 로컬 구현 인수인계 |
+| [d-dashboard-pr-handoff.md](../archive/d-dashboard-pr-handoff.md) | 운영자 대시보드 PR 인수인계 |
+| [d-pareto-handoff.md](../archive/d-pareto-handoff.md) | 충족률–형평성 경계(파레토 곡선) 인수인계 |
+| [d-next-steps-and-pr-plan.md](../archive/d-next-steps-and-pr-plan.md) | 구현 현황 · 후속 개발 및 PR 계획 |
+| [d-dashboard-data-inventory.md](../archive/d-dashboard-data-inventory.md) | 운영자 지도 데이터 사용 내역 |
+| [d-real-transit-demand.md](../archive/d-real-transit-demand.md) | 실제 교통 수요 연결 |
+| [d-transit-data-integration.md](../archive/d-transit-data-integration.md) | 교통 데이터 로컬 연동 |
+| [d-observed-time-window.md](../archive/d-observed-time-window.md) | 관측 시간대 07:30~09:00 |
+| [d-scenario-reproducibility.md](../archive/d-scenario-reproducibility.md) | 합성 시나리오 재현과 외부 데이터 경계 |
+| [d-simulation-service.md](../archive/d-simulation-service.md) | 운영자 · 시민 시뮬레이션 연동 |
+| [d-bus-road-geometry-audit.md](../archive/d-bus-road-geometry-audit.md) | 버스 선형 · 파업 · 셔틀 데이터 점검 |
+| [d-roadnet-route-geometry.md](../archive/d-roadnet-route-geometry.md) | 운영자 버스 선형에 RoadNet 경로 사용 |
+| [d-roadnet-other-districts.md](../archive/d-roadnet-other-districts.md) | 다른 자치구 도로 선형과 역 번호 |
+| [d-gbis-official-geometry.md](../archive/d-gbis-official-geometry.md) | 경기버스 공식 선형 연결 |
