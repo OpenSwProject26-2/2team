@@ -29,7 +29,13 @@
 
 ![시민 길찾기](docs/images/citizen-routing.png)
 
-시연 영상은 [Releases](../../releases)에 첨부합니다.
+| 서비스 | 주소 |
+| --- | --- |
+| 운영자 대시보드 | https://op-52-78-139-112.sslip.io/simulation (로그인 필요, 평가용 계정은 eClass 제출본에 기재) |
+| 시민 길찾기 | https://map-52-78-139-112.sslip.io/ |
+| 시연 영상 | [Google Drive](https://drive.google.com/file/d/1cj6a3I3ILfnRf9A8SDwhRDoPNSqg-J_t/view?usp=sharing) · [Doc/시연영상.mp4](Doc/시연영상.mp4) |
+
+최종 보고서와 발표자료는 [Doc/](Doc/)에 있습니다.
 
 ## 주요 결과
 
@@ -70,8 +76,9 @@
 | `web/lab` | 노선 실험실 화면 |
 | `experiments/` | 구로구 실험, 25개 구 지역 빌드, 실험 보고서([안내](experiments/README.md)) |
 | `tests/` | 모듈별 테스트 |
-| `docs/` | 데이터 계약, 설계 결정 기록, 설계 문서([목록](docs/design/README.md)) |
+| `docs/` | 데이터 계약, 설계 결정 기록, 설계 문서([목록](docs/design/README.md)), 개발 기록(`docs/archive`) |
 | `config/` | 로컬 데이터 경로 설정 예시([안내](config/README.md)) |
+| `Doc/` | 최종 보고서(공개본), 최종 발표자료, 시연 영상 |
 
 ## 빠른 시작
 
