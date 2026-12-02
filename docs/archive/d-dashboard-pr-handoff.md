@@ -37,7 +37,7 @@ py -3 web/operator/serve.py `
   --simulation-inputs "C:\path\to\region_bundles_v4"
 ```
 
-`--transit-data`는 `TRANSIT_DATA_ROOT` 환경변수로도 지정할 수 있다. 미지정 시 사용자 Downloads의 `seoul_transit_data` 폴더 또는 ZIP을 탐색한다. `--simulation-results` 아래에는 `<구>/manifest.json`, `candidates/*.json`, `plans/*.json`, `runs/<variant>/runs.json`, `runs_test/<variant>/runs.json`, 각 실행의 `run/metrics.json`, `run/passenger_outcomes.csv`, `verifier_report.json`, `plan_m05.json`이 필요하다. `--simulation-inputs` 아래에는 `<구>_0610_v4/network/stops.csv` 및 `network/travel_times.json`이 필요하다. 원본 배치는 [시뮬레이션 계약](d-simulation-contract.md)에 적었다.
+`--transit-data`는 `TRANSIT_DATA_ROOT` 환경변수로도 지정할 수 있다. 미지정 시 사용자 Downloads의 `seoul_transit_data` 폴더 또는 ZIP을 탐색한다. `--simulation-results` 아래에는 `<구>/manifest.json`, `candidates/*.json`, `plans/*.json`, `runs/<variant>/runs.json`, `runs_test/<variant>/runs.json`, 각 실행의 `run/metrics.json`, `run/passenger_outcomes.csv`, `verifier_report.json`, `plan_m05.json`이 필요하다. `--simulation-inputs` 아래에는 `<구>_0610_v4/network/stops.csv` 및 `network/travel_times.json`이 필요하다. 원본 배치는 [시뮬레이션 계약](../design/d-simulation-contract.md)에 적었다.
 
 ## 화면 해석과 참고사항
 

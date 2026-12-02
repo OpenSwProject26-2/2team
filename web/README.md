@@ -8,13 +8,13 @@
 
 지도 화면은 중복 정류장 목록을 제외한 `compact=1` 교통망 응답을 사용하고, 최근 방문한 구 교통망 5개를 브라우저 메모리에 보관한다. 관측 CSV는 스냅샷·날짜·시간대별로 한 번 읽은 후 구별 공간 필터를 재사용한다. 교통수단 체크 변경 시에는 수요원·관측 요약만 갱신하며 노선 목록과 교통망 GeoJSON은 다시 만들지 않는다. 서버를 새로 켠 직후 첫 날짜·시간대 조회와 처음 방문하는 구의 공간 필터는 한 번 계산한다.
 
-`--transit-data C:\Users\1004r\busstrike-data\seoul_transit_data`로 실행하면 지정 루트의 참조 CSV를 읽어 서울 25개 구의 노선·정류장 지도를 제공한다. 이 참조 지도는 정식 A GTFS와 별도 모드이며 버스 도로 선형은 검증되지 않았다. 해당 루트에는 검증된 C팀 후보 경로와 B팀 후보별 충족률·형평성 결과가 없어 그래프 점과 차량별 공간 미충족 수요는 미연결로 안내한다. 자료 목록, SHA-256, 누락 계약은 [데이터 사용 내역](../docs/design/d-dashboard-data-inventory.md)을 참고한다.
+`--transit-data C:\Users\1004r\busstrike-data\seoul_transit_data`로 실행하면 지정 루트의 참조 CSV를 읽어 서울 25개 구의 노선·정류장 지도를 제공한다. 이 참조 지도는 정식 A GTFS와 별도 모드이며 버스 도로 선형은 검증되지 않았다. 해당 루트에는 검증된 C팀 후보 경로와 B팀 후보별 충족률·형평성 결과가 없어 그래프 점과 차량별 공간 미충족 수요는 미연결로 안내한다. 자료 목록, SHA-256, 누락 계약은 [데이터 사용 내역](../docs/archive/d-dashboard-data-inventory.md)을 참고한다.
 
 ## 2026-11-25 실제 수요 연결
 
 현재 **지도 표시 및 운행 조건**의 시내·마을·경기버스 체크가 실제 k5 버스 운행 중단 승차 노출량을 다시 집계한다. 시내·마을·경기버스의 정상일 승차를 한 격자에 합산하고, 지도 원은 현재 켜진 노선의 관측 승차 BOARD-affected_board만 표시한다. 서울 전체는 약 3.2km, 선택 구는 약 1.25km 고정 격자를 사용하며 조건 변경 시 같은 자리에서 원 크기를 보간한다. 지하철 지도 체크는 원 계산에 영향을 주지 않는다. 경기버스는 A 피드에 대응하는 k5 승차가 없어 이 원의 변화량에는 포함되지 않는다. 합성 DEMO에서는 버스 체크가 가상 수송 배분을 다시 계산한다. 실제 k5의 노출량은 셔틀 투입 후 미충족 인원이 아니다.
 
-A GTFS와 `TRANSIT_DATA_ROOT` 또는 `--transit-data`를 함께 지정하면 `/api/d/transit/real-demand`가 정상일 k5 **버스·지하철 승하차**와 사용자가 지정한 운행 중단 조건의 **승차 노출량**을 제공한다. API에는 지하철 관측값이 남아 있지만 화면 수요원에는 버스 값만 넣는다. 시내·마을·경기버스 체크를 끄면 해당 노선의 정상일 승차분이 같은 원에서 빠진다. 영향 승차 건수는 별도 숫자로 표시한다. 지하철 체크는 역 표시 전용이다. 실제 우회·흡수·셔틀 후 미충족은 이 API에 없다. 동일 조건의 B/M05 결과가 있을 때만 저장된 시뮬레이션 결과 화면에서 미충족으로 해석한다. [자료 해시·ID 매핑·네 시나리오 검증과 한계](../docs/design/d-real-transit-demand.md)를 참고한다.
+A GTFS와 `TRANSIT_DATA_ROOT` 또는 `--transit-data`를 함께 지정하면 `/api/d/transit/real-demand`가 정상일 k5 **버스·지하철 승하차**와 사용자가 지정한 운행 중단 조건의 **승차 노출량**을 제공한다. API에는 지하철 관측값이 남아 있지만 화면 수요원에는 버스 값만 넣는다. 시내·마을·경기버스 체크를 끄면 해당 노선의 정상일 승차분이 같은 원에서 빠진다. 영향 승차 건수는 별도 숫자로 표시한다. 지하철 체크는 역 표시 전용이다. 실제 우회·흡수·셔틀 후 미충족은 이 API에 없다. 동일 조건의 B/M05 결과가 있을 때만 저장된 시뮬레이션 결과 화면에서 미충족으로 해석한다. [자료 해시·ID 매핑·네 시나리오 검증과 한계](../docs/archive/d-real-transit-demand.md)를 참고한다.
 
 ## 통합 운영자 노선 실험실
 
@@ -42,7 +42,7 @@ API: `GET /api/d/simulation/options`, `/result`, `/residual`, `/runs`, `/compari
 
 시뮬레이션 결과는 공식 `/api/d/simulation/*` 계약의 저장 결과를 조회한다. 개인 실험실의 `/api/lab/*` 후보 생성·M05/M07 재실행 API는 호출하지 않는다. 직접 생성은 미연결 상태로 안내하고, 개인 실험실의 정원·혼잡 가정값을 공식 수치에 섞지 않는다. 계획에 검증된 도로 선형이 없으면 정류장 순서의 실선 개략선을 보여 주며 실제 도로 경로라고 표시하지 않는다. A GTFS를 연결하지 않아도 선택 구 경계는 `/data/districts_all.geojson` 정적 자료에서 표시한다.
 
-PR에 포함할 코드·외부 인수물·로컬 재계산 결과의 범위와 수동 검증 순서는 [D 대시보드 PR 인수인계](../docs/design/d-dashboard-pr-handoff.md)에 정리했다.
+PR에 포함할 코드·외부 인수물·로컬 재계산 결과의 범위와 수동 검증 순서는 [D 대시보드 PR 인수인계](../docs/archive/d-dashboard-pr-handoff.md)에 정리했다.
 
 실행 화면은 `web/operator/index.html`이다. 합성 DEMO·A GTFS·시뮬레이션 결과가 같은 화면을 사용한다. 접이식 좌측 패널에 구·노선 목록·상세·운행 조건·레이어를 두고, 중앙은 **MapLibre GL JS + OpenFreeMap의 서울 지도**로 넓게 표시한다. 시뮬레이션 비교·검증 정보는 지도 아래에 보인다. 데이터 조회는 로컬 Python API를 사용한다. 원본 UI 참고 파일은 이 worktree에 포함하지 않았다.
 
@@ -82,7 +82,7 @@ py -3 web/operator/serve.py --a-gtfs "C:\path\to\busstrike_data_release_20261111
 - 합성 DEMO의 운행 조건과 가상 셔틀 편집은 노선 실험실 좌측 설정 패널의 상세 영역에서 제공한다. 두 가상 파업 노선을 개별 해제·복구할 수 있다. 기존 셔틀의 차량 수와 쉼표로 구분한 정차 ID 순서를 편집하거나, 셔틀을 제외·추가하면 같은 시간대의 가상 배분을 다시 계산한다. 차량 8대 상한을 검사한다. 정차 순서를 편집한 노선의 선형은 정차점 연결 개략선으로 바뀌며 실제 도로 경로를 뜻하지 않는다. 변경은 서버에 저장되지 않고 브라우저 세션에서만 유지된다.
 - **합성 DEMO**에서는 모의 운행 조건의 시내·경기·마을·지하철·셔틀안 체크가 가상 배분을 다시 계산한다. 시내·경기·마을버스 지도 체크는 가상 배분을 다시 계산하며 지하철 지도 체크는 표시만 바꾼다. 파업 노선 체크를 해제하면 전체 OD는 유지하고 복구된 노선(700·701 각각 가정 시간당 200·140명)이 자신의 정차 순서에 맞는 수요를 먼저 흡수한다. 이어 정상 노선과 셔틀이 남은 수요를 가정 시간당 정원까지 흡수한다. 원의 크기·분포, 합계, 충족률, 노선별 가상 흡수 인원을 새 평가 응답으로 갱신한다. 예제 fixture의 시간당 정원(시내 160명, 경기 100명, 마을 80명, 지하철 200명)은 관측값이 아니다. **A GTFS + k5**에서는 관측 원과 선택 파업 노선 승차 노출량만 계산하며 실제 충족률은 미계산이다.
 - **저장된 C/B 결과 표시 중**에는 시나리오 선택 UI를 제공하지 않고 상단 지표를 기본 `affected_maeul_gg` 조건으로 고정한다. 별도 저장 결과 조회 조건에서 마을·경기 운행 여부를 바꾸면 저장된 네 접근 조건의 셔틀 투입 전 잔여 수요 원을 바꾼다. 지도 표시 체크는 원·선만 바꾼다. 정확히 일치하는 별도 수단 제외 결과가 있으면 이를 우선한다. 시내·지하철 제외 결과가 없으면 기본 원을 참고값으로 유지하고 효과 미반영을 표시한다. 파일 형식과 생성 조건은 [교통수단 제외 수요 계약](../docs/design/d-transport-demand-contract.md)을 따른다.
-- DEMO 배분 순서는 복구된 700·701 노선, 정상 노선 `route_id` 정렬, 셔틀 `route_id` 정렬이며 이미 충족된 합성 OD 셀을 중복 계산하지 않는다. 파업 노선이 복구되면 해당 노선에 연결한 가상 OD는 전체 수요에 남고, 복구 노선의 정차 순서·가정 시간당 정원으로 먼저 흡수한다. 이는 합성 fixture의 소속 가정이며 실제 노선별 승객·수단 전환 자료가 아니다. 순서별 노선 기여량은 가상 배분 결과일 뿐 최적 배차나 실제 승객 선택을 뜻하지 않는다. 가상 날짜 선택은 `date_profiles`의 거점별 입력만 사용한다. 재현 명령과 공개 자료 조사 결과는 [D 시나리오 재현 문서](../docs/design/d-scenario-reproducibility.md)를 본다.
+- DEMO 배분 순서는 복구된 700·701 노선, 정상 노선 `route_id` 정렬, 셔틀 `route_id` 정렬이며 이미 충족된 합성 OD 셀을 중복 계산하지 않는다. 파업 노선이 복구되면 해당 노선에 연결한 가상 OD는 전체 수요에 남고, 복구 노선의 정차 순서·가정 시간당 정원으로 먼저 흡수한다. 이는 합성 fixture의 소속 가정이며 실제 노선별 승객·수단 전환 자료가 아니다. 순서별 노선 기여량은 가상 배분 결과일 뿐 최적 배차나 실제 승객 선택을 뜻하지 않는다. 가상 날짜 선택은 `date_profiles`의 거점별 입력만 사용한다. 재현 명령과 공개 자료 조사 결과는 [D 시나리오 재현 문서](../docs/archive/d-scenario-reproducibility.md)를 본다.
 - 합성 DEMO에서는 화면에 표시 중인 정상 노선과 **좌표가 정확히 같은 선분**에서 셔틀 선만 투명하게 숨긴다. 정상 노선을 체크 해제하면 해당 선분이 다시 나타난다. 다른 정상 노선도 같은 선분에 겹치면 그 노선까지 꺼야 나타난다. 이는 **지도 표시 효과**이며 실제 노선 중복 분석이 아니다. 현재 합성 철도는 검증된 궤도 선형이 없어 도로와 겹친다고 판정하지 않는다. A GTFS 모드에는 `shapes.txt`가 없어 이 효과를 적용하지 않는다.
 - OSRM 결과는 자동차 도로를 따르는 **추정 표시 선형**이다. 가상 정류장 위치에 따른 큰 우회와 최대 약 80m의 스냅 오차가 있으며, 버스 통행 규제·회차·정차 가능성·실제 운행거리·탑승 가능성을 검증하지 않았다.
 
@@ -106,7 +106,7 @@ py -3 -m ruff check src/busstrike/api web/operator/serve.py web/operator/build_d
 py -3 -m ruff format --check src/busstrike/api web/operator/serve.py web/operator/build_demo_roads.py tests/api
 ```
 
-한국어 Windows의 기본 `cp949`에서 전체 테스트의 UTF-8 fixture를 읽으려면 PowerShell에서 `$env:PYTHONUTF8 = '1'`을 설정한 뒤 `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`를 실행한다. 단, 현재 저장소는 `core.autocrlf=true`로 checkout하면 평가 fixture의 LF가 CRLF로 바뀌어 SHA-256 검사가 실패한다. `PYTHONUTF8`은 이 줄바꿈 문제를 해결하지 않는다. Git 원본 LF를 보존한 임시 환경에서는 `main`과 D 포함 전체 테스트가 통과했으며 재현 근거와 공용 `.gitattributes` 개선안은 [D 인수인계](../docs/design/d-operator-dashboard-handoff.md)에 기록했다. 평가 fixture와 기대 체크섬은 변경하지 않았다.
+한국어 Windows의 기본 `cp949`에서 전체 테스트의 UTF-8 fixture를 읽으려면 PowerShell에서 `$env:PYTHONUTF8 = '1'`을 설정한 뒤 `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`를 실행한다. 단, 현재 저장소는 `core.autocrlf=true`로 checkout하면 평가 fixture의 LF가 CRLF로 바뀌어 SHA-256 검사가 실패한다. `PYTHONUTF8`은 이 줄바꿈 문제를 해결하지 않는다. Git 원본 LF를 보존한 임시 환경에서는 `main`과 D 포함 전체 테스트가 통과했으며 재현 근거와 공용 `.gitattributes` 개선안은 [D 인수인계](../docs/archive/d-operator-dashboard-handoff.md)에 기록했다. 평가 fixture와 기대 체크섬은 변경하지 않았다.
 
 오픈소스와 출처 표기: [실제 사용 근거](../docs/design/d-opensource-usage.md), [지도 기술 검토](../docs/design/d-opensource-map-stack.md). MapLibre GL JS 6.18.0과 Liberty 스타일 정의는 `web/operator/vendor/`에서 로컬로 제공한다. JS·스타일 정의 로딩은 CDN에 의존하지 않지만 실제 배경 타일·글꼴·스프라이트는 OpenFreeMap 공개 서버에 의존한다. 배경 타일 연결이 불안정해도 D의 노선·정류장·수요 레이어는 초기화한다. 라이선스 파일은 같은 `vendor/` 폴더에 보관한다. OSM/OpenMapTiles/OpenFreeMap/OSRM 출처는 지도 화면 안에 표시한다.
 
@@ -146,9 +146,9 @@ py -3 web/operator/serve.py --a-gtfs "C:\path\to\busstrike_data_release_20261111
 
 임의로 노선·정류장 접점당 승객 수를 가정해 보여 주던 가상 추가 수요 원은 제거했다. A GTFS의 노선·정류장 관계만으로 실제 추가 수요 인원을 계산할 수 없다. 시내·지하철을 제외한 실제 수요 변화를 표시하려면 노선별·시간별 수요, 수단 전환 입력 및 해당 조건의 M05 실행 결과가 필요하다. 집계된 결과 파일은 저장소 밖에 두고 `--transport-demand`로 연결한다.
 
-자치구 경계는 `web/operator/data/districts_all.geojson`의 서울 25개 OSM 행정경계를 사용하고, 운영자 선택지는 현재 4개 구로 제한한다. 출처·ODbL 및 재생성 방법은 [교통 데이터 통합 문서](../docs/design/d-transit-data-integration.md)를 따른다. 기존 4개 구 전용 `districts.geojson`은 런타임에서 읽지 않는다.
+자치구 경계는 `web/operator/data/districts_all.geojson`의 서울 25개 OSM 행정경계를 사용하고, 운영자 선택지는 현재 4개 구로 제한한다. 출처·ODbL 및 재생성 방법은 [교통 데이터 통합 문서](../docs/archive/d-transit-data-integration.md)를 따른다. 기존 4개 구 전용 `districts.geojson`은 런타임에서 읽지 않는다.
 
-검증된 버스 선형 GeoJSON을 별도로 받았다면 `--bus-geometry-file "C:\path\to\bus-verified.geojson"`을 추가한다. 필수 매핑 필드와 채택 조건은 [교통 데이터 통합 문서](../docs/design/d-transit-data-integration.md)에 있다. 파일이 없으면 정류장 좌표와 노선 목록은 남지만 실제 도로 경로 선은 표시하지 않는다. 현재 강동구 로컬 결과와 한계는 [왕복 패턴 도로 선형 문서](../docs/design/d-roadnet-other-districts.md)에 적었다.
+검증된 버스 선형 GeoJSON을 별도로 받았다면 `--bus-geometry-file "C:\path\to\bus-verified.geojson"`을 추가한다. 필수 매핑 필드와 채택 조건은 [교통 데이터 통합 문서](../docs/archive/d-transit-data-integration.md)에 있다. 파일이 없으면 정류장 좌표와 노선 목록은 남지만 실제 도로 경로 선은 표시하지 않는다. 현재 강동구 로컬 결과와 한계는 [왕복 패턴 도로 선형 문서](../docs/archive/d-roadnet-other-districts.md)에 적었다.
 
 ### 버스 도로 경로를 로컬에서 생성
 

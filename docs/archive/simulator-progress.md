@@ -1,6 +1,6 @@
 # M05 시뮬레이터 진행 기록
 
-단계마다 아래 형식으로 덧붙인다. 설계는 [simulator.md](simulator.md), 요구사항 원문은 [simulator-brief.md](simulator-brief.md).
+단계마다 아래 형식으로 덧붙인다. 설계는 [simulator.md](../design/simulator.md), 요구사항 원문은 [simulator-brief.md](simulator-brief.md).
 
 ## 1단계 — 설계 문서
 
@@ -186,7 +186,7 @@
 - 한 일
   - 최신 `main`에서 `feat/sim-m07-output`을 따고 `pr/36`(5단계까지의 스택)을 병합했다. `evaluation/__init__.py` 충돌은 main(giho999) 버전을 그대로 썼다.
   - 3단계 검증기(`evaluation/validator.py`·`_checks.py`·`_inputs.py`, `tests/evaluation/test_validator.py`·`test_tamper.py`·`test_independence.py`·`runs.py`)를 지웠다. giho999 파일과 이름이 겹치는 것은 없었다.
-  - 검증기 코드·fixture·테스트에서 형식을 거꾸로 정리해 [m07-output-contract.md](m07-output-contract.md)를 썼다. 항목마다 근거 파일과 줄을 달고, 추론한 항목 I1–I10를 따로 모았다. 검증기가 인용하는 `docs/verifier_spec.md`는 main에 없어서 PR #6 브랜치의 커밋 `ca643f6`을 참고로 읽었다.
+  - 검증기 코드·fixture·테스트에서 형식을 거꾸로 정리해 [m07-output-contract.md](../design/m07-output-contract.md)를 썼다. 항목마다 근거 파일과 줄을 달고, 추론한 항목 I1–I10를 따로 모았다. 검증기가 인용하는 `docs/verifier_spec.md`는 main에 없어서 PR #6 브랜치의 커밋 `ca643f6`을 참고로 읽었다.
   - 새 엔진과 M07의 의미 차이 D1–D16을 표로 정리했다(계약 §7). 기본 원칙은 "엔진을 M07에 맞춘다"였고, 공정성이 걸린 D1(정류장 집합 OD)과 검증기 규칙이 걸린 D2(두 역 연결형 노선)는 코디네이터에게 물었다. 사용자는 둘 다 A를 골랐다.
   - 엔진을 고쳤다: 고정 일정 실행기(`engine.service_schedule`·`simulate`), M07 사건 로그, `demand_bins.csv` 입력 + M07 생성기(`arrivals.generate`), M07 지표(`metrics.py`), M07 폴더 writer(`run.write_m07`, `run.json` 없앰). `planning_bridge`의 검증 단계는 `busstrike.evaluation.verify.verify`를 쓴다. `curve.py`도 새 지표를 쓴다.
   - 손계산 T1–T5를 M07 의미로 다시 했다(simulator.md §9). T2b(지연 취소)는 고정 일정이라 일어나지 않아 "차내 여정 만료" 사례로 바꿨다. 교차 검증(§9.11)과 구로 규모 실행(§9.12) 테스트를 더했다.

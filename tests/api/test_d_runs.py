@@ -39,6 +39,7 @@ def mgr(tmp_path, monkeypatch):
         return {"input_hash": "h" + "".join(ed), "manifest_path": "m", "manifest": {"strike": strike, "eval_days": ed},
                 "cached": False, "seconds": 0.01}
     monkeypatch.setattr(mod, "assemble", fake_assemble)
+    monkeypatch.setattr(R, "inputs_ready", lambda gu, p=None: gu == "guro")       # 입력 파일 대신(구로만 있다고 가정)
     return R.RunManager(paths, start_worker=False)
 
 
@@ -66,7 +67,7 @@ def test_submit_queue_reuse_and_resume(mgr):
     assert {r["run_id"] for r in mgr.list("guro")["runs"]} == {a["run_id"], f["run_id"]}
 
 
-@pytest.mark.parametrize("bad", [{"gu": "gangseo"}, {"gu": "../x"}, {"eval_days": ["20261103"]}, {"eval_days": ["20261025"]},
+@pytest.mark.parametrize("bad", [{"gu": "incheon"}, {"gu": "../x"}, {"eval_days": ["20261103"]}, {"eval_days": ["20261025"]},
                                  {"setting": "slow"}, {"fleet": 0}, {"demand_days": ["20261026"]}])
 def test_bad_input(mgr, bad):
     with pytest.raises(DataError):
@@ -147,3 +148,10 @@ def test_precomputed_requires_matching_conditions(mgr, tmp_path):
     assert mgr.submit(full)["run_id"] == a["run_id"]
     with pytest.raises(DataError):
         mgr.submit({**full, "fleet": 12})
+
+
+def test_inputs_ready_follows_files(tmp_path):
+    from busstrike.api.d_runs import inputs_ready
+    from busstrike.data.paths import LocalPaths
+    assert not inputs_ready("gangseo", LocalPaths(work_root=tmp_path))   # 입력 파일이 없으면 실행할 수 없음
+    assert not inputs_ready("guro", None)

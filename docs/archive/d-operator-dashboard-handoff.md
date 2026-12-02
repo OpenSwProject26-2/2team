@@ -4,7 +4,7 @@
 
 > **최신 갱신: 2026-11-16.** 아래 2026-11-15 기록은 당시 상태이며, 기능·검증 현황은 이 갱신을 우선한다. Git Commit/Push/PR은 수행하지 않았다.
 
-> **2026-11-19 후속 상태:** 이 파일은 D 운영자 화면 1차 이관의 이력 문서다. 이후 GIS 경계·선형과 시뮬레이션 manifest의 현재 상태 및 실행 의존성은 [현재 PR 인수인계](d-dashboard-pr-handoff.md), [교통 데이터 통합](d-transit-data-integration.md), [시뮬레이션 결과 계약](d-simulation-contract.md)을 기준으로 확인한다.
+> **2026-11-19 후속 상태:** 이 파일은 D 운영자 화면 1차 이관의 이력 문서다. 이후 GIS 경계·선형과 시뮬레이션 manifest의 현재 상태 및 실행 의존성은 [현재 PR 인수인계](d-dashboard-pr-handoff.md), [교통 데이터 통합](d-transit-data-integration.md), [시뮬레이션 결과 계약](../design/d-simulation-contract.md)을 기준으로 확인한다.
 
 > **최신 main 이관:** 이 문서의 D 코드가 `src/busstrike/api/`, `src/busstrike/routing/`, `web/operator/`, `web/citizen/`으로 복사되었고 테스트·합성 fixture가 `tests/`로 옮겨졌다. 원본 작업 폴더는 수정하지 않았다. 이관 결과의 테스트와 실행 경로 검증은 아래 최신 이관 검증 항목을 우선한다.
 
@@ -103,7 +103,7 @@ $env:PYTHONUTF8 = '1'
 | `tests/fixtures/d_dashboard/demo.json` | 7개 가상 노선·10개 가상 정류장·80개 합성 수요 셀의 입력 |
 | `tests/api/test_d_dashboard.py` | shape 유무·좌표 순서·서비스일·중첩 ZIP·갱신 실패 회귀 |
 | `docs/design/d-opensource-map-stack.md` | 지도 기술 비교·라이선스·공간 분석 판단 |
-| `docs/design/d-operator-dashboard-plan.md` | 사용자 승인 계획에 지도 기술/공간 분석 추가 |
+| `docs/archive/d-operator-dashboard-plan.md` | 사용자 승인 계획에 지도 기술/공간 분석 추가 |
 | `web/README.md`, `README.md` | 실행·오픈소스 찾기 안내 |
 
 기존 원본 폴더 및 별도 실 GTFS 작업은 수정·복사하지 않았다. `web/reference` UI 자산도 이 worktree에 포함하지 않았다.

@@ -32,7 +32,20 @@ from .d_runjob import SETTINGS, STAGES, now, write_json
 REPO = Path(__file__).resolve().parents[3]
 GU_RE = re.compile(r"^[a-z_]+$")
 RUN_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$")
-ENABLED_GU = {"guro"}                 # 이번 E2E에서 실행할 수 있는 구(나머지는 "준비 중")
+ALL_GU = ("dobong", "dongdaemun", "dongjak", "eunpyeong", "gangbuk", "gangdong", "gangnam", "gangseo", "geumcheon", "guro",
+          "gwanak", "gwangjin", "jongno", "jung", "jungnang", "mapo", "nowon", "seocho", "seodaemun", "seongbuk",
+          "seongdong", "songpa", "yangcheon", "yeongdeungpo", "yongsan")   # 서울 25개 구
+
+
+def inputs_ready(gu: str, paths) -> bool:
+    """그 구의 필수 입력 파일(assemble.items, 실험 주간)이 모두 있으면 실행할 수 있다(파일 존재만 본다)."""
+    from busstrike.data.assemble import AssembleError, items
+    if not paths:
+        return False
+    try:
+        return all(it.path.is_file() for it in items(gu, paths, list(EXP_WEEK)) if it.required)
+    except (AssembleError, OSError, ValueError):
+        return False
 EXP_WEEK = ("20261026", "20261027", "20261028", "20261029", "20261030")
 DEFAULT_EST = {"quick": {"assemble": 60, "generate": 600, "allocate": 60, "simulate": 120, "verify": 2,
                          "allocate2": 120, "simulate2": 150, "verify2": 2, "metrics": 30},
@@ -76,8 +89,10 @@ def normalize_input(req: dict, paths) -> dict:
     gu = str(req.get("gu") or req.get("region") or "")
     if not GU_RE.match(gu):
         raise DataError("INPUT_INVALID", "구 ID가 잘못되었습니다.")
-    if gu not in ENABLED_GU:
-        raise DataError("OUT_OF_SCOPE", f"{gu}: 준비 중(이번엔 구로만 실행할 수 있습니다).")
+    if gu not in ALL_GU:
+        raise DataError("INPUT_INVALID", f"{gu}: 서울 25개 구가 아닙니다.")
+    if not inputs_ready(gu, paths):
+        raise DataError("INPUT_INVALID", f"{gu}: 입력 자료가 없습니다(region_all·sweep·muni07·osm, config/local_paths.toml 경로 확인).")
     setting = req.get("setting", "quick")
     if setting not in SETTINGS:
         raise DataError("INPUT_INVALID", "실행 설정은 quick(빠른) 또는 full(전체)입니다.")
@@ -193,10 +208,11 @@ class RunManager:
         if pre is None or not (pre / "pareto.json").is_file():
             raise DataError("DATA_INCOMPLETE", "미리 계산된 결과(요인 실험)가 없습니다. '새로 돌리기'를 고르세요.")
         doc = _read(pre / "pareto.json") or {}
-        want = (inp["fleet"], float(inp["strike"]["ratio"]), inp["eval_days"])
-        have = (doc.get("fleet"), float(doc.get("strike", 0)), sorted(doc.get("eval_days", [])))
+        want = (inp["fleet"], float(inp["strike"]["ratio"]))
+        have = (doc.get("fleet"), float(doc.get("strike", 0)))
         if want != have:
-            raise DataError("INPUT_INVALID", f"미리 계산된 결과는 {have[0]}대·파업 {have[1]}·평가 {','.join(have[2])} 조건만 있습니다.")
+            raise DataError("INPUT_INVALID", f"미리 계산된 결과는 {have[0]}대·파업 {have[1]} 조건만 있습니다.")
+        inp = {**inp, "eval_days": sorted(doc.get("eval_days", []))}   # 평가 날짜는 미리 계산된 결과를 따른다(다시 계산하지 않음)
         job_hash = hashlib.sha256(json.dumps(["precomputed", str(pre), (pre / "pareto.json").stat().st_mtime_ns]).encode()).hexdigest()
         with self.lock:
             for d, j in self._jobs():
@@ -208,7 +224,9 @@ class RunManager:
             rc = _read(pre / "run_config.json") or {}
             job = {"schema": "busstrike.d_run/1", "run_id": run_id, "gu": inp["gu"], "input": inp, "job_hash": job_hash,
                    "input_hash": None, "created_at": now(), "out_dir": str(pre), "precomputed": True,
-                   "note": "미리 계산된 결과(요인 실험). 다시 계산하지 않음. 이 결과는 역 색인에 테스트 주간 흐름을 넣던 옛 방식으로 만들어졌다",
+                   "note": ("미리 계산된 결과. 다시 계산하지 않음. 평가 " + ",".join(sorted(doc.get("eval_days", []))) + (
+                       ". 이 결과는 역 색인에 테스트 주간 흐름을 넣던 옛 방식으로 만들어졌다" if rc.get("test_flows", True) else
+                       ". 실험 주간 자료만 사용(test_flows=False)")),
                    "code_commit": (rc.get("created") or {}).get("code")}
             write_json(d / "job.json", job)
             write_json(d / "status.json", {"state": "done", "stage": "done", "stage_label": "완료(미리 계산된 결과)",
@@ -260,18 +278,28 @@ class RunManager:
                 except OSError:
                     pass
                 try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    pass
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:            # 생성 스레드·하위 프로세스가 SIGTERM에도 안 끝나면 강제 종료
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                        proc.wait(timeout=5)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
             elif s.get("state") != "queued" and _alive(pid, run_id):   # 서버 재시작 뒤 이어 지켜보던 프로세스
                 try:
                     os.killpg(os.getpgid(int(pid)), signal.SIGTERM)
                 except OSError:
                     pass
-                for _ in range(50):
+                for _ in range(100):
                     if not _alive(pid, run_id):
                         break
                     time.sleep(0.1)
+                if _alive(pid, run_id):                      # SIGTERM에도 안 끝나면 강제 종료
+                    try:
+                        os.killpg(os.getpgid(int(pid)), signal.SIGKILL)
+                    except OSError:
+                        pass
+                    time.sleep(0.5)
             s = self._status(d)
             if s.get("state") not in ("cancelled", "done", "failed"):
                 self._set(d, state="cancelled", stage="cancelled", stage_label="취소", ended_at=now(), pid=None,

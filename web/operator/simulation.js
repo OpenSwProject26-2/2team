@@ -137,17 +137,17 @@ function mapLayers(active) {
   if(map.getLayer('sim-busroads'))map.setLayoutProperty('sim-busroads','visibility',active&&!seoulOverview&&sim.showBusRoads&&sim.busRoads?'visible':'none');
   for(const id of ['sim-plan-stops','sim-plan-stop-labels'])if(map.getLayer(id))map.setLayoutProperty(id,'visibility',active&&!seoulOverview&&!ppOn&&sim.result&&isVisible('shuttle')&&isVisible('shuttleStops')?'visible':'none');
   for(const id of ['sim-sel-stops','sim-sel-stops-n','sim-sel-stops-name'])if(map.getLayer(id))map.setLayoutProperty(id,'visibility',active&&!seoulOverview&&sim.selectedRoute&&!sim.pp?.current?'visible':'none');
-  const absorbOn=active&&!seoulOverview&&sim.absorb&&(sim.demandView==='absorb'||!sim.result)&&isVisible('unmetDemand');
+  const absorbOn=active&&!seoulOverview&&sim.absorb&&(sim.demandView==='absorb'||!sim.result)&&isVisible('unmetDemand')&&isVisible('observedDemand');
   const region=active&&!seoulOverview&&byId('sim-region').value!=='all';
   for(const mode of ['city','gyeonggi','village'])if(map.getLayer('sim-tr-'+mode))map.setLayoutProperty('sim-tr-'+mode,'visibility',region&&sim.transit&&(mode==='city'?isVisible('strike'):sim.operating.has(mode))?'visible':'none');
   if(region&&sim.transit)for(const kind of ['city','gyeonggi','village','strike','unknown_bus'])for(const suffix of ['','-unverified','-halo','-unverified-halo']){const id=`route-${kind}${suffix}`;if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');}
   for(const id of ['sim-absorb-gg','sim-absorb-maeul','sim-absorb-now'])if(map.getLayer(id))map.setLayoutProperty(id,'visibility',absorbOn?'visible':'none');
   for(const id of ['sim-plan-preview','sim-plan-selected'])if(map.getLayer(id))map.setLayoutProperty(id,'visibility',active&&!hideNetwork?'visible':'none');
-  if(map.getLayer('sim-demand'))map.setLayoutProperty('sim-demand','visibility',active&&!seoulOverview&&!exposure&&isVisible('unmetDemand')&&(!sim.absorb||sim.demandView==='m05')?'visible':'none');
+  if(map.getLayer('sim-demand'))map.setLayoutProperty('sim-demand','visibility',active&&!seoulOverview&&!exposure&&isVisible('unmetDemand')&&isVisible('observedDemand')&&(!sim.absorb||sim.demandView==='m05')?'visible':'none');
   if(map.getLayer('sim-walk400-demand'))map.setLayoutProperty('sim-walk400-demand','visibility',active&&!seoulOverview&&isVisible('walk400Demand')?'visible':'none');
   for(const id of ['sim-district-fill','sim-district-glow','sim-district-boundary'])if(map.getLayer(id))map.setLayoutProperty(id,'visibility',active&&isVisible('districtBoundary')?'visible':'none');
   sim.stopMarkers.forEach(marker=>{const el=marker.getElement();el.style.display=active&&!seoulOverview&&!sim.pp?.current&&isVisible('shuttle')&&isVisible('shuttleStops')?'':'none';});
-  const ppVis=active&&!seoulOverview&&sim.pp?.current?'visible':'none';
+  const ppVis=active&&!seoulOverview&&sim.pp?.current&&isVisible('shuttle')?'visible':'none';   // '대체 셔틀' 체크 = 고른 안의 노선
   for(const id of sim.pp?.drawn?.layers||[])if(map.getLayer(id))map.setLayoutProperty(id,'visibility',ppVis);
 }
 function ensureMapSource() {
@@ -443,6 +443,7 @@ async function showParetoPlan(plan,region){
   sim.pp.drawn=ppShowPlan(sim.map,ex,{prefix:'pp',width:3.4,fit:!sim.pp.fitted,padding:{top:50,bottom:50,left:ppLeft()+40,right:50}});   // 화면 범위는 처음 한 번만 맞춘다
   sim.pp.fitted=true;sim.selectedRoute=null;sim.popup?.remove();
   mapLayers(true);renderSimLab();
+  setTimeout(()=>mapLayers(true),400);   // 선이 스타일 준비 뒤에 붙으면 체크 상태를 다시 적용
 }
 function clearParetoPlan(){
   if(!sim.pp.current&&!sim.pp.drawn)return;
@@ -833,7 +834,7 @@ export async function initSimulationMode({map,maplibregl,getBaseMode:mode,setDis
   if(map){map.on('idle',()=>{if(sim.active&&!map.getSource('sim-demand')){ensureMapSource();updateLabBoundary();}});}
   sim.options=await read('/api/d/simulation/options');
   [sim.districts,sim.districtGeojson]=await Promise.all([read('/api/d/districts').catch(()=>null),read('/data/districts_all.geojson').catch(()=>null)]);
-  options('sim-region',[['all','서울 전체'],...(sim.districts?.districts||sim.options.regions).map(r=>[r.id,r.name])]);
+  options('sim-region',[['all','서울 전체'],...[...(sim.districts?.districts||sim.options.regions)].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko')).map(r=>[r.id,r.name])]);
   options('sim-hour',[['all','전체 (06:00~10:00)'],...[6,7,8,9].map(h=>[String(h).padStart(2,'0'),`${String(h).padStart(2,'0')}:00~${String(h+1).padStart(2,'0')}:00`])]);
   syncFleet();syncDates();
   const compare=byId('comparisonFloat'),toggle=byId('compareToggle');

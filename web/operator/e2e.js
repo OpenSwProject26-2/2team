@@ -65,7 +65,11 @@ function renderHint() {
   // 띠 오른쪽 칸은 좁아 짧은 말만(자세한 문구는 마우스를 올리면, 확정 창에는 전체)
   const SHORT = {applied: '시민 경로 반영 완료', applying: '시민 경로 반영 중', failed: '시민 경로 반영 실패', pending: '시민 경로 반영 대기',
                  other: '시민 경로엔 다른 확정 적용 중', unconfigured: '시민 경로 반영 대기'};
-  const cz = st.current?.status === 'available' && st.citizen ? `<span class="ms-citizen" data-state="${esc(st.citizen.state)}" title="${esc(st.citizen.label)}">${esc(SHORT[st.citizen.state] || st.citizen.label)}</span>` : '';
+  const czText = st.citizen ? esc(SHORT[st.citizen.state] || st.citizen.label) : '';
+  const czUi = st.citizen?.ui || st.cfg?.citizen_ui;
+  const cz = st.current?.status === 'available' && st.citizen ? (czUi
+    ? `<a class="ms-citizen" data-state="${esc(st.citizen.state)}" title="${esc(st.citizen.label)} — 시민 경로 화면 열기" href="${esc(citizenHref(czUi))}" target="_blank" rel="noopener">${czText} ↗</a>`
+    : `<span class="ms-citizen" data-state="${esc(st.citizen.state)}" title="${esc(st.citizen.label)}">${czText}</span>`) : '';
   $('msHint').innerHTML = ['점을 누르면 지표가 바뀜', n ? `M07 미통과 제외 ${n}개` : '', cur, cz].filter(Boolean).join('<br>');
 }
 
@@ -98,6 +102,28 @@ function pickRun(runId) {
   window.ppRun = r?.has_pareto ? st.run : '';
   window.dispatchEvent(new CustomEvent('pp:reload'));
 }
+// 시민 경로 화면 주소 + 운영자 표시(operator=1)와 돌아올 주소(back). 시민 화면은 이 값이 있을 때만
+// "시뮬레이션으로 돌아가기" 단추를 보인다(일반 시민이 여는 주소에는 없음).
+function citizenHref(ui) {
+  if (!ui) return '';
+  const u = new URL(ui, location.href);
+  u.searchParams.set('operator', '1');
+  u.searchParams.set('back', location.href);
+  return u.toString();
+}
+// 진행 상자(단계·지난/남은 시간·로그)가 지표 띠 높이보다 길면 잘린다 → 휠·스크롤 막대·마우스 위아래 끌기로 볼 수 있게
+function dragScroll(el) {
+  let y0 = 0, top0 = 0, id = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button,a,select,input') || el.scrollHeight <= el.clientHeight) return;
+    id = e.pointerId; y0 = e.clientY; top0 = el.scrollTop;
+    el.setPointerCapture(id); el.classList.add('pg-dragging');
+  });
+  el.addEventListener('pointermove', e => { if (e.pointerId === id) el.scrollTop = top0 - (e.clientY - y0); });
+  const end = e => { if (e.pointerId !== id) return; id = null; el.classList.remove('pg-dragging'); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
 function hideProgress() { $('msProgress').hidden = true; $('metricStrip').classList.remove('ms-running'); }
 async function showProgress(r) {
   $('msProgress').hidden = false;
@@ -122,7 +148,7 @@ async function showProgress(r) {
   const fail = r.state === 'failed' || r.state === 'cancelled';
   $('msPgEta').textContent = r.state === 'done' ? '완료' : fail ? (r.state === 'failed' ? `실패: ${r.error || ''}` : '취소됨') :
     `${Math.round((r.progress || 0) * 100)}% · 지난 시간 ${mins(r.elapsed_s)} · 남은 시간 ${mins(r.eta_s)}`;
-  $('msPgLog').textContent = (r.log_tail || []).slice(-2).join('\n');
+  $('msPgLog').textContent = (r.log_tail || []).slice(-8).join('\n');
   $('msPgCancel').hidden = fail || r.state === 'done';
   $('msPgCancel').onclick = async () => { $('msPgCancel').disabled = true; await api(`/api/d/runs/${encodeURIComponent(r.run_id)}/cancel`, {}).catch(() => null); $('msPgCancel').disabled = false; showProgress(r); };
   $('msPgRetry').hidden = !fail;
@@ -140,7 +166,7 @@ function openRunDialog() {
   const c = st.cfg, dlg = $('runDialog');
   if (!c || c.status !== 'available') { toast('실행 결과 폴더가 설정되지 않아 실행할 수 없습니다(config/local_paths.toml)'); return; }
   const region = regionNow() || 'guro';
-  $('rdGu').innerHTML = c.gus.map(g => `<option value="${g.id}" ${g.enabled ? '' : 'disabled'}>${esc(guName(g.id))}${g.enabled ? '' : ' — 준비 중'}</option>`).join('');
+  $('rdGu').innerHTML = [...c.gus].sort((a, b) => guName(a.id).localeCompare(guName(b.id), 'ko')).map(g => `<option value="${g.id}" ${g.enabled ? '' : 'disabled'}>${esc(guName(g.id))}${g.enabled ? '' : ' — 입력 자료 없음'}</option>`).join('');
   $('rdGu').value = c.gus.find(g => g.id === region && g.enabled) ? region : (c.gus.find(g => g.enabled)?.id || '');
   const g = c.gus.find(x => x.id === $('rdGu').value);
   $('rdFleet').value = g?.default_fleet || '';
@@ -218,7 +244,7 @@ async function openConfirm() {
       const r = await api('/api/d/confirm', {region: d.gu, run: st.run || null, id: p.id});
       const ui = r.citizen?.ui;
       $('cfResult').innerHTML = `<p class="cf-ok"><b>확정됨</b> · ${esc(r.confirm_id)}</p><p id="cfCitizen" data-state="${esc(r.citizen?.state || '')}">${esc(r.citizen?.label || '')}</p>` +
-        (ui ? `<p><a class="cf-link" href="${esc(ui)}" target="_blank" rel="noopener">시민 경로 화면 열기 ↗</a></p>` : '<p class="cf-note">시민 경로 화면 주소가 설정되지 않았습니다(config [citizen] ui).</p>');
+        (ui ? `<p><a class="cf-link" href="${esc(citizenHref(ui))}" target="_blank" rel="noopener">시민 경로 화면 열기 ↗</a></p>` : '<p class="cf-note">시민 경로 화면 주소가 설정되지 않았습니다(config [citizen] ui).</p>');
       $('cfGo').hidden = true;
       loadCurrent();
       if (r.citizen?.state === 'requested') watchCitizen(d.gu, r.confirm_id);
@@ -250,7 +276,16 @@ function toast(text) { const t = $('toast'); if (!t) return; t.textContent = tex
 
 // ---------------------------------------------------------------- 시작
 async function init() {
+  dragScroll($('msProgress'));
   st.cfg = await api('/api/d/runs/config').catch(() => null);
+  // 머리의 "시민 경로 안내" 단추: 같은 창에서 시민 화면으로 넘어가고, 시민 화면의 "시뮬레이션으로 돌아가기"로 지금 화면에 돌아온다
+  const czBtn = $('citizenButton');
+  if (czBtn) {
+    const ui = () => st.citizen?.ui || st.cfg?.citizen_ui || '';
+    czBtn.hidden = !ui();
+    czBtn.href = citizenHref(ui());
+    czBtn.addEventListener('click', () => { czBtn.href = citizenHref(ui()); });   // 누를 때 지금 주소(구·실행)를 돌아올 곳으로
+  }
   $('newRunButton').onclick = openRunDialog;
   $('newRunButton').title = st.cfg?.status === 'available' ? '입력 → 데이터 자동 조립 → 파이프라인 실행' : '실행 결과 폴더 미설정(연결 안 됨)';
   $('msConfirm').onclick = openConfirm;

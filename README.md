@@ -1,169 +1,145 @@
-# 버스 파업 대체노선 설계·시민 경로 안내
+# 대체로
 
-파업으로 영향을 받은 이동 수요를, 제한된 차량과 기존 버스 운행 구간으로 최대한 충족하는
-**대체 운행안을 설계·비교**하고, 선택한 안을 **시민 경로 안내**로 연결하는 의사결정 지원
-서비스입니다.
+**수요 기반 버스 파업 대체교통 최적화 서비스**
 
-> **진행 중인 수업 프로젝트입니다.** 여기의 수치와 운행안은 시뮬레이션 결과이며
-> 실제 운행 확정·현장 성능·안전성 검증이 아닙니다. 자세한 것은 [결과를 읽을 때](#결과를-읽을-때)를 봅니다.
+버스 파업 때 자치구가 투입하는 대체 셔틀의 노선과 배차를 교통카드 수요로 설계하고, 운행 전에 시뮬레이션과 독립 검증으로 평가한 뒤, 확정한 안을 시민 길찾기까지 연결하는 서비스입니다.
 
-## 지금 `main`에 있는 것
+2026-2 공개SW프로젝트 2팀 · 이기호(팀장), 류도형, 오병찬, 정회윤
 
-모듈 번호는 [M00 데이터 계약](docs/contracts/M00_DATA_CONTRACT.md)을 따릅니다.
+> 이 저장소의 수치와 운행안은 **시뮬레이션 결과**입니다. 실제 운행 성과나 안전성을 검증한 것이 아닙니다. 자세한 내용은 [결과를 읽을 때](#결과를-읽을-때)를 봅니다.
 
-| 모듈 | 내용 | `main` 상태 |
-| --- | --- | --- |
-| M04 `planning` | 노선 후보 생성·대수 배분·평가 포트 | **구현** |
-| M07 `evaluation` | 지표·독립 검증·운행안 비교 | **구현** (M05 독립 검증기) |
-| M00 `contracts` · M01 `ingest` · M02 `network` · M03 `demand` · M05 `sim` · M06 `routing` · M08 `api` | — | 자리만 있음 |
+## 왜 만들었나
 
-나머지는 **열린 PR에서 작업 중**입니다. [Pull requests](../../pulls)에서 진행 상황을 봅니다.
-`main`에 없다고 해서 작업이 없는 것이 아닙니다.
+서울 시내버스 파업 때 자치구는 전세버스로 무료 셔틀을 운행합니다. 그러나 노선은 짧은 시간에 담당자가 정해 왔고, 배차가 20분을 넘는 노선이 많았으며, 그 안이 몇 명을 태우고 어느 동네를 놓치는지 운행 전에 알 방법이 없었습니다. 시민은 셔틀이 있는지, 어디로 가는지 알기 어려웠습니다.
 
-## 빠른 시작
+<대체로>는 다음을 한 흐름으로 묶습니다.
 
-Python 3.10 이상이 필요합니다. 외부 의존성은 없습니다(표준 라이브러리만).
+1. **노선 설계**: 교통카드 기록으로 파업 노선 승객 중 남은 버스로 갈 수 없는 수요를 추정하고, 같은 셔틀 대수로 후보 운행안을 여러 개 만듭니다.
+2. **운행 전 평가**: 승객 단위 시뮬레이터로 운행해 보고, 결과를 별도의 독립 검증기로 다시 계산합니다.
+3. **운영자 선택**: 충족률과 형평성의 파레토 곡선 위에서 담당자가 안을 고르고 확정합니다.
+4. **시민 안내**: 확정한 셔틀을 GTFS로 바꿔 길찾기에 반영하고, 평소 · 파업(셔틀 없음) · 파업(셔틀 투입) 세 경우의 경로를 나란히 보여 줍니다.
 
-```bash
-pip install -e .
-python3 -m unittest discover -s tests -t . -v
-```
+## 화면
 
-운행안 생성 (M04):
+**운영자 대시보드** · 충족률–형평성 곡선에서 안을 고르고 확정
 
-```bash
-python3 -m busstrike.planning --input tests/fixtures/planning/synthetic.json
-```
+![운영자 대시보드](docs/images/operator-dashboard.png)
 
-### D팀 로컬 화면 (개발 미리보기)
+**시민 길찾기** · 첫 화면과 상황별 경로 비교(항동우남퍼스트빌 → 온수역: 평소 14분, 파업 때 셔틀 없음 32분, <대체로> 셔틀 18분)
 
-현재 worktree의 D팀 코드는 합성 DEMO와 운영자 대시보드다. 저장소 밖 A GTFS와 교통 데이터·선형 파일을 지정하면 실제 정류장, 버스 도로 선형, 관측 승차 노출량을 로컬에서 조회할 수 있다. 저장된 C/B/M07 결과 조회는 가능하지만 조건을 바꿀 때 실제 시뮬레이션을 새로 실행하는 공용 M08 API와 검증된 셔틀 투입 후 미충족 수요는 완성되지 않았다. 실행법, 데이터 준비와 한계는 [웹 실행 안내](web/README.md)를 참고한다.
+![시민 길찾기](docs/images/citizen-routing.png)
 
-```powershell
-py -3 web/citizen/serve.py
-# 시민 미리보기: http://127.0.0.1:8765/
+| 서비스 | 주소 |
+| --- | --- |
+| 운영자 대시보드 | https://op-52-78-139-112.sslip.io/simulation (로그인 필요, 평가용 계정은 eClass 제출본에 기재) |
+| 시민 길찾기 | https://map-52-78-139-112.sslip.io/ |
+| 시연 영상 | [Google Drive](https://drive.google.com/file/d/1cj6a3I3ILfnRf9A8SDwhRDoPNSqg-J_t/view?usp=sharing) · [Doc/시연영상.mp4](Doc/시연영상.mp4) |
 
-py -3 web/operator/serve.py
-# 운영자 대시보드: http://127.0.0.1:8766/
-```
+최종 보고서와 발표자료는 [Doc/](Doc/)에 있습니다.
 
-```powershell
-py -3 -B -m unittest discover -s tests/routing -p "test_*.py" -v
-py -3 -B -m unittest discover -s tests/api -p "test_*.py" -v
-```
+## 주요 결과
 
-시뮬레이터 산출물 독립 검증 (M07):
+서울 25개 구에서 지자체 발표안, 범용 AI안(구마다 5회), <대체로>를 **같은 셔틀 대수**, **같은 채점기**, **설계에 쓰지 않은 검증 기간(2026-11-02~06) 수요**로 채점했습니다.
 
-```bash
-python3 -m busstrike.evaluation.verify <실행 결과 폴더>
-```
+| 지표 | 결과 |
+| --- | --- |
+| 수요 충족률 | 25개 구 모두 지자체안보다 높음. 구별 중앙값 15.1% → 36.8% (2.1배, +17.4%p) |
+| 형평성(역 800m 밖 연결) | 23개 구에서 높고 강북 · 중구는 동률. 중앙값 +6.7%p |
+| 배차 20분 초과 노선 | <대체로> 0개 / 지자체안 17개 구 61개 노선 |
+| 범용 AI 자체 추정 | 125개 안 모두 독립 채점보다 높게 추정(중앙값 1.30배) |
 
-## 시뮬레이션 결과 독립 검증기 (M07)
-
-시뮬레이터가 낸 사건 로그·승객 결과·지표를 **엔진과 따로 다시 계산해서** 맞는지 봅니다.
-엔진 코드를 쓰지 않고 출력 파일만 읽습니다. 같은 코드를 쓰면 같은 버그를 그대로
-통과시키기 때문입니다.
-
-```bash
-python3 -m busstrike.evaluation.verify <실행 결과 폴더>
-# 종료 코드: 0 통과 · 1 검사 실패 · 2 입력 오류
-```
-
-`verifier_report.json`에 검사별 결과와 입력 파일 sha256, 검증기·엔진 커밋이 남습니다.
-**검사 하나라도 실패하면 전체 `pass=false`** 입니다. 보고서는 `pass`(실패 없음)와
-`fully_verified`(미실행·미검증까지 없음)를 따로 둡니다 — 자료가 없어 검증할 수 없는 항목을
-통과로 적지 않기 위해서입니다.
-
-**어떻게 검증하는가**는 세 방향입니다.
-
-| 방법 | 묻는 것 | 정답의 출처 |
-| --- | --- | --- |
-| 불변조건 | 로그가 스스로 모순되지 않는가 | 물리적으로 불가능한 일 |
-| 재계산 | 같은 입력에서 같은 결과가 나오는가 | 검증기가 구조가 다른 방식으로 다시 돌린 결과 |
-| 손계산 대조 | 사람이 손으로 푼 답과 맞는가 | 명세의 손계산 표를 사람이 옮긴 파일 |
-
-엔진 출력과 엔진의 golden 로그는 **정답으로 쓰지 않습니다.** 검증 대상이기 때문입니다.
-검사가 공허하지 않다는 것은 정상 산출물을 한 군데씩 고친 사본 20종으로 확인합니다.
-
-실행법·결과 읽는 법·검사 항목은
-[`src/busstrike/evaluation/README.md`](src/busstrike/evaluation/README.md)에,
-재계산 알고리즘과 명세와의 차이는
-[`docs/design/evaluation-verifier.md`](docs/design/evaluation-verifier.md)에 있습니다.
-검사 정의 명세 `docs/verifier_spec.md`는 아직 `main`에 없고
-[`feat/5-simulation-core` 브랜치(PR #6)](https://github.com/OpenSwProject26-2/2team/blob/ca643f63028908e6a18827abb89c4360bfb1a345/docs/verifier_spec.md)에
-있습니다.
+불리한 결과도 있습니다. 만차로 인한 탑승 거절률은 <대체로> 평균 10.0%로 지자체안(7.7%)보다 높습니다. 형평성은 20개 구에서 범용 AI안(5회 평균)이 더 높았습니다. 그래서 한 가지 안이 아니라 곡선을 보여 주고 담당자가 목표에 맞게 고르게 했습니다.
 
 ## 구조
 
 ```text
-2team/
-├─ README.md · AGENTS.md · CONTRIBUTING.md · pyproject.toml
-├─ docs/
-│  ├─ contracts/   M00 데이터 계약 (모듈 간 공용)
-│  ├─ adr/         설계 결정 기록
-│  └─ design/      모듈 설계·평가 프로토콜
-├─ src/busstrike/
-│  ├─ contracts/   M00 공용 DTO
-│  ├─ ingest/      M01 원천 로더
-│  ├─ network/     M02 버스·철도 GTFS, 보행 링크, 도로 그래프
-│  ├─ demand/      M03 수요 점·벡터·파업 잔여 수요
-│  ├─ planning/    M04 노선 생성·대수 배분
-│  ├─ sim/         M05 시뮬레이터
-│  ├─ routing/     M06 시민 경로
-│  ├─ evaluation/  M07 지표·독립 검증·운행안 비교
-│  └─ api/         M08
-├─ web/            M10 화면 (기술 스택 미정이라 패키지 밖)
-├─ tests/          모듈별 테스트 (tests/<모듈>/)
-├─ configs/        시나리오 설정
-├─ data/           데이터 인벤토리·참조 (원본은 커밋하지 않음)
-├─ experiments/    실험 기록·운행안 보존
-└─ notebooks/      EDA
+교통카드 · GTFS · OSM
+        │
+        ▼
+ 수요 추정 ─▶ 노선 생성(12종) ─▶ 차량 배분(형평성 하한) ─▶ 시뮬레이터(M05) ─▶ 독립 검증기(M07)
+                                                                                │
+                                              파레토 곡선 · 운행안 비교 ◀─────────┘
+                                                        │ 운영자 확정
+                                                        ▼
+                                      셔틀 GTFS ─▶ OpenTripPlanner ─▶ 시민 길찾기
 ```
 
-모듈 폴더와 그 테스트 폴더는 짝입니다. `src/busstrike/<모듈>/` 안의 코드는
-`tests/<모듈>/` 에서 검증하고, 테스트가 쓰는 입력은 `tests/<모듈>/fixtures/` 에 둡니다.
-각 폴더의 파일별 역할은 해당 모듈의 `README.md`에 적습니다.
-
-## 문서
-
-| 문서 | 내용 |
+| 폴더 | 내용 |
 | --- | --- |
-| [M00 데이터 계약](docs/contracts/M00_DATA_CONTRACT.md) | 모듈 간 주고받는 데이터의 공통 규칙. **먼저 읽습니다** |
-| [ADR-001](docs/adr/ADR-001.md) | 설계 결정 기록 |
-| [AGENTS.md](AGENTS.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | 브랜치·커밋·PR 형식 |
-| [시뮬레이션 결과 독립 검증기](src/busstrike/evaluation/README.md) | 검증기 실행법·결과 읽는 법·검사 항목 |
-| [검증기 구현 기록](docs/design/evaluation-verifier.md) | 재계산 알고리즘, 변조 검출, 명세와 구현의 차이 |
-| [평가·독립 검증 의사결정 기록](docs/design/evaluation-decisions.md) | 왜 그렇게 했는지와 발표용 설명. **아직 정하지 않은 것도 구분해 적음** |
-| [운행안 비교 평가 프로토콜](docs/design/evaluation-protocol.md) | 여러 운행안을 같은 조건에서 비교하는 절차 |
-| [비교 평가 자료 인벤토리](docs/design/evaluation-data-inventory.md) | 필요 자료의 출처·확보 상태·라이선스 |
+| `src/busstrike/planning` | 노선 후보 생성과 차량 배분 |
+| `src/busstrike/sim` | 승객 단위 운행 시뮬레이터(M05) |
+| `src/busstrike/evaluation` | 지표 계산과 독립 검증기(M07) |
+| `src/busstrike/pipeline` | 수요 → 생성 → 배분 → 평가 → 곡선 → 내보내기 진입점 |
+| `src/busstrike/api` | 운영자 대시보드 서버 API, 실행 대기열 |
+| `src/busstrike/routing` · `citizen-routing/` | 시민 길찾기(GTFS 변환, OTP 연동, 화면) |
+| `web/operator` | 운영자 대시보드 화면 |
+| `web/lab` | 노선 실험실 화면 |
+| `experiments/` | 구로구 실험, 25개 구 지역 빌드, 실험 보고서([안내](experiments/README.md)) |
+| `tests/` | 모듈별 테스트 |
+| `docs/` | 데이터 계약, 설계 결정 기록, 설계 문서([목록](docs/design/README.md)), 개발 기록(`docs/archive`) |
+| `config/` | 로컬 데이터 경로 설정 예시([안내](config/README.md)) |
+| `Doc/` | 최종 보고서(공개본), 최종 발표자료, 시연 영상 |
 
-## 데이터 취급
+## 빠른 시작
 
-원시 교통카드 자료를 저장소에 넣지 않습니다. 공개 저장소이고, 개인 이동 내역이기 때문입니다.
+Python 3.10 이상. 핵심 패키지는 표준 라이브러리만 씁니다.
 
-| 넣지 않는 것 | 넣는 것 |
-| --- | --- |
-| 원시 이용 내역 `VW_KSCC_*.csv` | 이용 조건을 충족한 **집계** |
-| 카드 식별자 `TRCR_ID` | 출처 URL·수집일·라이선스 표시 |
-| 인증키 | 재취득·재생성 방법 |
-| `raw/`, `data/processed/`, `*.zip` | 합성 fixture |
+```bash
+pip install -e .
+python3 -m unittest discover -s tests -t .
+python3 -m unittest discover -s citizen-routing/tests -p "test_*.py"
+```
 
-`.gitignore`가 위 경로를 막고 있지만, **커밋 전에 직접 확인**합니다.
+저장소의 합성 fixture만으로 테스트를 돌릴 수 있습니다. 실제 서울 데이터로 노선을 만들고 화면을 띄우려면 저장소 밖에 데이터를 준비해야 합니다([데이터](#데이터)).
+
+| 하려는 일 | 명령 | 안내 |
+| --- | --- | --- |
+| 파이프라인 실행 | `PYTHONPATH=src python3 -m busstrike.pipeline --gu guro --fleet 11 --algos all ...` | [docs/design/pipeline.md](docs/design/pipeline.md) |
+| 독립 검증 | `python3 -m busstrike.evaluation.verify <실행 결과 폴더>` | [src/busstrike/evaluation/README.md](src/busstrike/evaluation/README.md) |
+| 운영자 대시보드 | `PYTHONPATH=src python3 web/operator/serve.py --local-paths config/local_paths.toml` | [docs/design/e2e-operator.md](docs/design/e2e-operator.md), [web/README.md](web/README.md) |
+| 시민 길찾기 | OTP 그래프 빌드 후 시민 API 실행 | [citizen-routing/README.md](citizen-routing/README.md) |
+
+## 데이터
+
+| 자료 | 출처 | 저장소 |
+| --- | --- | --- |
+| 교통카드 이용 기록 | 서울 열린데이터광장 교통카드이용정보, T Data(티머니) | **넣지 않음**(개인 이동 내역) |
+| 정류장별 노선별 승차 인원, 구간 평균 운행시간 | 서울 열린데이터광장 | 넣지 않음 |
+| 경기버스 노선 · 선형, 이용객 수 | 경기도 버스노선 조회 API, 경기도교통정보센터 | 넣지 않음 |
+| 병의원 · 전통시장 위치 | 건강보험심사평가원, 행정안전부(공공데이터포털) | 넣지 않음 |
+| 도로망 · 자치구 경계 | OpenStreetMap | 넣지 않음 |
+
+원시 교통카드 자료(`VW_KSCC_*.csv`), 카드 식별자, 인증키, `raw/` · `data/processed/` · `*.zip`은 커밋하지 않습니다. 자세한 규칙은 [data/README.md](data/README.md)에 있습니다.
+
+## 사용한 공개SW
+
+| 이름 | 라이선스 | 쓴 곳 | 사용 방식 |
+| --- | --- | --- | --- |
+| MapLibre GL JS 6.18.0 | BSD-3-Clause | 대시보드 · 시민 화면 지도 | `vendor/`에 포함, 라이선스 파일 동봉 |
+| OpenFreeMap | MIT(코드), ODbL(지도 데이터) | 배경 지도 | 외부 타일 서비스 호출, 출처 표시 |
+| OpenStreetMap | ODbL 1.0 | 도로망, 자치구 경계 | 데이터를 받아 가공, 화면에 출처 표시 |
+| OpenTripPlanner 2.10.0 | LGPL-3.0 | 시민 길찾기 경로 탐색 | 수정하지 않고 별도 서버(Docker)로 실행 |
+| OSRM | BSD-2-Clause | 서울 버스 노선 선형 추정 | 경로 탐색 서버에 요청 |
+| Overpass API | AGPL-3.0 | OSM 도로망 수집 | 공개 서버에 질의 |
 
 ## 결과를 읽을 때
 
-- 여기의 수치는 **시뮬레이션 결과**입니다. 실제 운행 확정·현장 성능·안전성 검증이 아닙니다.
-- 운행안의 `selected`는 **실험상의 선택**이며 실제 배차나 운행 승인이 아닙니다.
-- M05 시뮬레이터 수치는 **독립 검증기를 통과하기 전까지 "독립 검증 전 잠정"** 입니다.
-  검증 전 수치로 비교 결론을 쓰지 않습니다.
-- 합성 데이터로 낸 결과와 실제 자료로 낸 결과를 같은 표에 섞지 않습니다.
-- 기능 구현 완료, 실험에서 개선 확인, 실제 운행 승인은 **서로 다른 상태**입니다.
+- 수요는 평상시 교통카드 기록입니다. 파업 날 재택이나 택시 전환은 반영하지 않았습니다.
+- 대기 한도와 배차 상한 20분은 공식 기준이 아니라 팀이 정한 기준입니다. 8개 구를 30분으로 다시 채점해도 지자체안 순위는 바뀌지 않았습니다.
+- 범용 AI는 구마다 5회만 실행했습니다.
+- 비교에는 독립 검증기를 통과한 실행만 썼습니다.
 
 ## 함께 작업하기
 
-1. 바꿀 것이 있으면 **Issue**를 먼저 엽니다.
-2. `main`에서 브랜치를 만듭니다 — `<type>/<이슈번호>-<짧은-설명>`
-3. PR을 열고 **다른 팀원 1명 이상의 확인**을 받은 뒤 `Create a merge commit`으로 병합합니다.
+브랜치 · 커밋 · PR 형식은 [CONTRIBUTING.md](CONTRIBUTING.md), 행동 강령은 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)를 따릅니다.
 
-`main`에 직접 push하거나 이미 올린 이력을 고치지 않습니다.
-형식은 [AGENTS.md](AGENTS.md), 예시는 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
+| 이름 | 역할 |
+| --- | --- |
+| 이기호 | 팀장 · 알고리즘 검증과 비교 평가 |
+| 오병찬 | 알고리즘 설계와 실험 |
+| 정회윤 | 데이터 가공과 분석 · 회의록 |
+| 류도형 | 운영자 대시보드와 시민 화면 |
+
+## 라이선스
+
+코드는 [MIT License](LICENSE)를 따릅니다. 포함한 공개SW와 지도 데이터는 각자의 라이선스를 따릅니다(위 표).

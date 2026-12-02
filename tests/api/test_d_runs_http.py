@@ -62,6 +62,7 @@ def served(tmp_path, monkeypatch):
     paths, _ = _run(tmp_path)
     mod = sys.modules["busstrike.data.assemble"]
     monkeypatch.setattr(mod, "muni_fleet", lambda gu, p=None: 2)
+    monkeypatch.setattr(sys.modules["busstrike.api.d_runs"], "inputs_ready", lambda gu, p=None: gu in {"guro", "gangseo"})
     monkeypatch.setattr(mod, "assemble", lambda gu, s, dd, ed, paths=None, **k: {
         "input_hash": "h", "manifest_path": "m", "manifest": {"strike": s, "eval_days": ed}, "cached": True, "seconds": 0.0})
     runs = RunManager(paths, start_worker=False)
@@ -77,14 +78,14 @@ def served(tmp_path, monkeypatch):
 def test_runs_and_confirm_over_http(served):
     base, runs, paths = served
     cfg = _get(base, "/api/d/runs/config")
-    assert cfg["status"] == "available" and [g["id"] for g in cfg["gus"] if g["enabled"]] == ["guro"]
+    assert cfg["status"] == "available" and [g["id"] for g in cfg["gus"] if g["enabled"]] == ["gangseo", "guro"]
     assert "20261103" in cfg["test_week"] and "20261103" not in cfg["eval_choices"]
     code, r = _post(base, "/api/d/runs", {"gu": "guro", "fleet": 2, "eval_days": ["20261028"], "setting": "quick"})
     assert code == 200 and r["state"] == "queued"
     code, bad = _post(base, "/api/d/runs", {"gu": "guro", "eval_days": ["20261104"]})
     assert code == 400 and "테스트 주간" in bad["message"]
     code, off = _post(base, "/api/d/runs", {"gu": "gangnam"})
-    assert code == 400 and "준비 중" in off["message"]
+    assert code == 400 and "입력 자료" in off["message"]
     got = _get(base, f"/api/d/runs/{r['run_id']}")
     assert got["run_id"] == r["run_id"] and [s["key"] for s in got["stages"]][0] == "assemble"
     assert _get(base, "/api/d/runs?gu=guro")["runs"][0]["run_id"] == r["run_id"]

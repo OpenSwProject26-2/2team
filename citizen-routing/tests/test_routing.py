@@ -43,6 +43,9 @@ class BusCategoryTests(unittest.TestCase):
             ({"route_desc": "\uacbd\uae30\uc2dc\ub0b4\ubc84\uc2a4"}, "gyeonggi"),
             ({"agency_id": "GYEONGGI_BUS"}, "gyeonggi"),
             ({"route_desc": "\ubbf8\ud655\uc778", "agency_id": "SEOUL_BUS"}, "unclassified"),
+            ({"route_desc": "\ubbf8\ud655\uc778", "route_short_name": "6001"}, "airport"),
+            ({"route_desc": "\ubbf8\ud655\uc778", "route_short_name": "\uc11c\ub300\ubb3809\ub300"}, "village"),
+            ({"route_desc": "\ubbf8\ud655\uc778", "route_short_name": "110A\uace0\ub824\ub300"}, "city"),
         ]
         for route, expected in examples:
             with self.subTest(route=route):

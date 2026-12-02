@@ -31,6 +31,18 @@ py -3 -B routing-engine/build_graph.py --mode strike
 
 `build_graph.py`는 `runtime/java/*/bin/java.exe`와 `runtime/downloads/otp-shaded-2.10.0.jar`가 있으면 로컬 Java를 사용하고, 없으면 Docker Compose의 OTP 2.10.0 이미지로 빌드합니다. 로컬 Java/JAR를 쓰려면 둘 다 별도로 준비해야 합니다. Docker를 쓰려면 Docker Desktop을 실행하세요. 그래프 재빌드 뒤 `runtime/otp/graph-version.txt`와 `runtime/otp-strike/graph-version.txt`가 각 manifest 버전과 일치해야 합니다.
 
+### 버스·셔틀 노선을 실제 도로 모양으로 (선택)
+
+A GTFS에 `shapes.txt`가 없으면 버스 선은 정류장을 잇는 직선(개략선)이다. 서울시 버스노선 경로 API로 모양을 붙일 수 있다.
+
+```powershell
+$env:SEOUL_BUS_API_KEY = "<서울시 버스노선 API 키>"     # 파일·명령줄에 남기지 않는다
+py -3 -B -m backend.route_shapes fetch "C:\path\gtfs.zip" runtime\route-shapes\raw
+py -3 -B -m backend.route_shapes add "C:\path\gtfs.zip" runtime\route-shapes\raw runtime\route-shapes\gtfs_shapes.zip runtime\route-shapes\report.json
+```
+
+만든 `gtfs_shapes.zip`을 위 `prepare_modes --existing`(과 `apply-config.json`의 `a_gtfs`)에 넣고 두 그래프를 다시 빌드한다. 정류장이 경로에서 80m 안에 맞지 않는 운행은 정류장 연결 모양으로 남는다(로컬 A GTFS 기준 운행 95.8%, 노선 637/698이 도로 모양). 대체 셔틀은 운영자 확정 묶음의 `shapes.json`(노선 생성기가 계산한 도로 경로)을 반영 때 자동으로 `shapes.txt`로 넣는다.
+
 ## 4. 서버 실행
 
 로컬 Java/JAR를 준비했다면 서로 다른 PowerShell 창 세 개에서 실행합니다.
