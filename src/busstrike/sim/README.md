@@ -1,6 +1,6 @@
 # M05 시뮬레이터
 
-설계: [docs/design/simulator.md](../../../docs/design/simulator.md) · 출력 계약: [docs/design/m07-output-contract.md](../../../docs/design/m07-output-contract.md) · 진행 기록: [docs/design/simulator-progress.md](../../../docs/design/simulator-progress.md)
+설계: [docs/design/simulator.md](../../../docs/design/simulator.md) · 출력 계약: [docs/design/m07-output-contract.md](../../../docs/design/m07-output-contract.md) · 진행 기록: [docs/archive/simulator-progress.md](../../../docs/archive/simulator-progress.md)
 
 2단계(핵심 엔진)·4단계(셔틀 GTFS)·5단계(C 연결, S(n) 곡선)·6단계(M07 출력 형식 통일)까지 구현했다. 표준 라이브러리만 쓰고, 엔진 안에서 난수·시계를 쓰지 않는다. 독립 검증은 팀 공식 M07 검증기(`busstrike.evaluation.verify`)로 한다. 공식 출력이 그 검증기가 읽는 폴더 형식이다.
 

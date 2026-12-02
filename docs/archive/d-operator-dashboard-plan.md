@@ -61,7 +61,7 @@ C 후보·Scenario ─ CDataAdapter ──┤                      │
 
 ## 6. 지도·수요·중복 구간
 
-**로컬 1차 구현 선택:** MapLibre GL JS 6.18.0으로 노선·마커·수요 GeoJSON을 렌더링하고, OpenFreeMap 공개 인스턴스의 `liberty` 벡터 스타일을 지도 배경으로 사용한다. 두 구성요소는 각각 지도 렌더러와 타일/스타일 공급자다. 합성 예제의 버스 6개 노선은 OSRM 공개 데모의 OSM 자동차 도로망 경로를 일회성 조회해 fixture에 저장한다. 이 선택은 **화면 시연**에 한정하며 버스 통행 가능성, 실제 노선, 실제 운행거리 또는 배포용 경로 엔진 채택을 뜻하지 않는다. 전역 D08 기술 스택 채택과 배포·인증은 별도 팀 ADR이 필요하다. 카카오맵은 한국어 기반 지도 품질 대조용, Leaflet은 WebGL이 불가능하거나 저밀도 지도에 필요한 대안으로 남긴다. 상세 비교·라이선스는 [지도 기술 검토](d-opensource-map-stack.md)와 [실사용 근거](d-opensource-usage.md)에 기록한다.
+**로컬 1차 구현 선택:** MapLibre GL JS 6.18.0으로 노선·마커·수요 GeoJSON을 렌더링하고, OpenFreeMap 공개 인스턴스의 `liberty` 벡터 스타일을 지도 배경으로 사용한다. 두 구성요소는 각각 지도 렌더러와 타일/스타일 공급자다. 합성 예제의 버스 6개 노선은 OSRM 공개 데모의 OSM 자동차 도로망 경로를 일회성 조회해 fixture에 저장한다. 이 선택은 **화면 시연**에 한정하며 버스 통행 가능성, 실제 노선, 실제 운행거리 또는 배포용 경로 엔진 채택을 뜻하지 않는다. 전역 D08 기술 스택 채택과 배포·인증은 별도 팀 ADR이 필요하다. 카카오맵은 한국어 기반 지도 품질 대조용, Leaflet은 WebGL이 불가능하거나 저밀도 지도에 필요한 대안으로 남긴다. 상세 비교·라이선스는 [지도 기술 검토](../design/d-opensource-map-stack.md)와 [실사용 근거](../design/d-opensource-usage.md)에 기록한다.
 
 | 평가 항목 | MapLibre + OpenFreeMap **선택** | Leaflet + 별도 타일 | Kakao Maps |
 | --- | --- | --- | --- |
@@ -174,7 +174,7 @@ B GTFS의 `block_id`는 차량 식별 의미가 해당 산출물에서 보장되
 | `tests/fixtures/d_dashboard/`, `tests/fixtures/routing/` | 합성 입력·도로선형·GTFS fixture | 이관; 실제 원본 자료 없음 |
 | `tests/routing/`, `tests/api/` | GTFS 파서·합성 경로·API 검사 | 이관 |
 | `tests/web/` | 브라우저 상호작용 자동화 | 미구현 |
-| `docs/design/d-operator-dashboard-handoff.md`, `d-opensource-map-stack.md` | 구현 현황·출처·라이선스·한계 기록 | 이관 |
+| `docs/archive/d-operator-dashboard-handoff.md`, `d-opensource-map-stack.md` | 구현 현황·출처·라이선스·한계 기록 | 이관 |
 
 현재 구현은 계획의 합성 개발 단계까지만 포함한다. D08 기술 합의·실제 A/B/C 산출물·M07 검증·브라우저 수락이 필요한 항목은 미완료이며, `pyproject.toml`에 외부 의존성은 추가하지 않았다.
 
@@ -231,4 +231,4 @@ B GTFS의 `block_id`는 차량 식별 의미가 해당 산출물에서 보장되
 
 ## 18. 구현 후 인수인계
 
-구현 완료 시 `docs/design/d-operator-dashboard-handoff.md`에 실제 생성·수정 파일, 실행 명령, API/화면 사용법, demo/real/auto 출처, A/B/C 파일 배치와 manifest, 테스트 **실행 명령과 결과**, 미실행 이유, 현재 미연결/제한, 계획 대비 변경을 기록한다. 화면 캡처와 합성/실제 예제 응답을 첨부하고, 사용자에게 Git 작업이 필요하면 별도 명령·이유를 안내한다. 이 계획 단계에서는 Git 이력과 원격 GitHub를 변경하지 않는다.
+구현 완료 시 `docs/archive/d-operator-dashboard-handoff.md`에 실제 생성·수정 파일, 실행 명령, API/화면 사용법, demo/real/auto 출처, A/B/C 파일 배치와 manifest, 테스트 **실행 명령과 결과**, 미실행 이유, 현재 미연결/제한, 계획 대비 변경을 기록한다. 화면 캡처와 합성/실제 예제 응답을 첨부하고, 사용자에게 Git 작업이 필요하면 별도 명령·이유를 안내한다. 이 계획 단계에서는 Git 이력과 원격 GitHub를 변경하지 않는다.

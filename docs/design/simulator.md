@@ -13,7 +13,7 @@
 
 - 상태: **설계 초안 · 팀 검토 대기 · 2단계(핵심 엔진)·4단계(셔틀 GTFS)·5단계(C 연결)·6단계(M07 출력 형식 통일, `feat/sim-m07-output`) 구현.** 3단계 검증기(V01–V15)는 6단계에서 지우고 M07 검증기로 바꿨다.
 - **6단계 읽는 법**: 출력(§6)·검증(§8)·테스트(§9)는 새로 썼다. §0.3·§2·§3·§4의 6단계 이전 서술 가운데 M07에 맞춰 바뀐 곳에는 "6단계에서 바뀜" 표시를 달았다. 바뀐 항목 전체 표는 [m07-output-contract.md](m07-output-contract.md) §7(D1–D16)에 있다. 이 문서의 값은 승인된 결정이 아니다(AGENTS.md §1). D02·D03·D06·D07은 §11의 권장값을 "가정"으로 쓰고, 승인 전에는 코드 상수로 박지 않고 Scenario 입력으로만 받는다.
-- 요구사항 원문: [simulator-brief.md](simulator-brief.md) · 진행 기록: [simulator-progress.md](simulator-progress.md)
+- 요구사항 원문: [simulator-brief.md](../archive/simulator-brief.md) · 진행 기록: [simulator-progress.md](../archive/simulator-progress.md)
 - 관련 모듈: M05(시뮬레이터), M07(독립 검증), M04 연결부, M00 v0.1 계약. 공용 계약(`docs/contracts`, `src/busstrike/contracts`)은 바꾸지 않는다. 아래 스키마는 모두 M00이 "module-owned"로 남긴 영역의 M05 소유 형식이다.
 - 시뮬레이션 결과는 실제 운행 성능·승인 근거가 아니다.
 
