@@ -2,14 +2,20 @@ import * as maplibregl from "/vendor/maplibre-gl.mjs";
 const $ = id => document.getElementById(id);
 const state = {origin:null,destination:null,active:"origin",routes:[],selected:0,sortMode:"optimal",markers:[],routeMarkers:[],routeEndpoints:null,mode:"normal",status:null,comparison:null,requestId:0,hasSearched:false};
 const colors = {walk:"#a6b2b6",bus:"#2461ea",shuttle:"#0f9b87",subway:"#8645dc"};
-const busColors = {city:"#2461ea",gyeonggi:"#ff9d1e",village:"#0aa86c",unclassified:"#718198"};
-const legColor=leg=>leg.kind==="bus"?(busColors[leg.bus_category]||busColors.unclassified):(colors[leg.kind]||"#546d68");
+const busColors = {city:"#2461ea",gyeonggi:"#ff9d1e",village:"#0aa86c",airport:"#2f6fb0",unclassified:"#2461ea"};
+const legColor=leg=>leg.kind==="subway"&&leg.route_color?leg.route_color:leg.kind==="bus"?(busColors[leg.bus_category]||busColors.unclassified):(colors[leg.kind]||"#546d68");
 const map = new maplibregl.Map({container:"map",style:"/citizen-map-style.json",center:[126.97,37.54],zoom:11});
 map.addControl(new maplibregl.NavigationControl(),"top-right");
 map.on("error",()=>{$("map-error").hidden=false});
 let mapPickPopup=null;
 map.on("click",showMapPick);
 $("departure").value=new Date(Date.now()+9*3600000).toISOString().slice(0,16);
+// 운영자 대시보드에서 연 경우에만 "시뮬레이션으로 돌아가기"(operator=1&back=<대시보드 주소>, 이 탭 동안 유지)
+(()=>{const q=new URLSearchParams(location.search);const back=q.get("back");
+  if(q.get("operator")==="1"&&back){try{const u=new URL(back);if(u.protocol==="https:"||u.protocol==="http:")sessionStorage.setItem("operatorBack",u.toString());}catch{}}
+  const saved=sessionStorage.getItem("operatorBack");const btn=$("operator-back");
+  if(saved&&btn){btn.href=saved;btn.hidden=false;}
+  if(q.has("operator")||q.has("back")){q.delete("operator");q.delete("back");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash);}})();
 function text(tag,content,cls){const node=document.createElement(tag);node.textContent=content;if(cls)node.className=cls;return node}
 const visiblePlaceSource="citizen-osm-poi";
 const emptyVisiblePlaces={type:"FeatureCollection",features:[]};
@@ -201,7 +207,14 @@ async function loadStatus(){
     $("status").textContent="운행 자료 "+data.service_dates[0]+" ~ "+data.service_dates[1]+" · A 교통망 "+data.existing_stats.routes+"개 노선 · 버전 "+data.version;
     const selectedDate=$("departure").value.slice(0,10);
     if(selectedDate<data.service_dates[0]||selectedDate>data.service_dates[1])$("departure").value=data.service_dates[0]+"T07:00";
-    if(!data.graph_ready||!data.otp_running){$("status").textContent+=" · 일반 모드 OTP를 확인하세요."; $("status").classList.add("error")}
+    $("status").classList.remove("error");
+    const strikeStarting=data.modes?.strike&&data.modes.strike.graph_ready!==false&&data.modes.strike.otp_running===false;
+    if(!data.graph_ready||!data.otp_running||strikeStarting){
+      // 서버를 막 켰을 때는 OTP가 그래프를 읽는 1~2분 동안 응답하지 않는다: 경고 대신 준비 중으로 보이고 다시 확인한다
+      state.statusRetries=(state.statusRetries||0)+1;
+      if(state.statusRetries<=60){$("status").textContent="경로 서버를 준비하고 있습니다. 잠시 후 자동으로 다시 확인합니다.";$("status").classList.add("error");setTimeout(loadStatus,5000)}
+      else{$("status").textContent+=" · 경로 서버(OTP)가 응답하지 않습니다.";$("status").classList.add("error")}
+    }else state.statusRetries=0;
     if(!data.places_ready)$("status").textContent+=" · 건물/시설 검색 색인 없음";
     updateModeUI();
     renderConfirmBanner();
@@ -219,12 +232,6 @@ function renderComparison(){
     (data.strike_best.transfers-data.normal_best.transfers>=0?"+":"")+(data.strike_best.transfers-data.normal_best.transfers)+"회":"비교 불가";
   box.append(text("strong","일반 "+minutes(data.normal_best)+" → 파업 "+minutes(data.strike_best)+" · 시간 "+delta));
   box.append(text("span","환승 "+transfers(data.normal_best)+" → "+transfers(data.strike_best)+" ("+transferDelta+")"));
-  box.append(text("span","파업 영향 일반 경로 "+data.unavailable_normal_routes.length+"개 · 제외된 A 노선 "+data.affected_route_ids.length+"개"));
-  const affected=new Set(data.affected_route_ids.map(id=>"A:"+id));
-  const names=[...new Set(data.unavailable_normal_routes.flatMap(route=>route.legs||[])
-    .filter(leg=>affected.has(leg.route_id)).map(leg=>leg.route_name||leg.route_id))];
-  if(names.length)box.append(text("span","영향 노선: "+names.slice(0,4).join(", ")+(names.length>4?" 외 "+(names.length-4)+"개":"")));
-  if(data.shuttle_source)box.append(text("small",data.shuttle_source.source_kind==="SYNTHETIC_DEMO"?"대체 셔틀은 스모크 데모입니다. 실제 운행 서비스가 아닙니다.":"C팀 셔틀 후보 자료 · 운행 확정 여부는 별도 확인 필요"));
 }
 const mins=seconds=>Math.round(seconds/60)+"분";
 const sortKeys={
@@ -290,7 +297,7 @@ const modeInfo={
   subway:{label:"\uc9c0\ud558\ucca0",icon:"\ud83d\ude87"},
   shuttle:{label:"\ub300\uccb4 \uc154\ud2c0",icon:"\ud83d\ude8c"}
 };
-const busCategoryLabels={village:"\ub9c8\uc744\ubc84\uc2a4",city:"\uc2dc\ub0b4\ubc84\uc2a4",gyeonggi:"\uacbd\uae30\ubc84\uc2a4",unclassified:"\ubbf8\ubd84\ub958"};
+const busCategoryLabels={village:"\ub9c8\uc744\ubc84\uc2a4",city:"\uc2dc\ub0b4\ubc84\uc2a4",gyeonggi:"\uacbd\uae30\ubc84\uc2a4",airport:"공항버스",unclassified:"버스"};
 const legLabel=leg=>leg.kind==="bus"?(busCategoryLabels[leg.bus_category]||busCategoryLabels.unclassified):(modeInfo[leg.kind]?.label||leg.kind);
 const timeLabel=value=>new Date(value).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
 const routePlaceLabel=place=>place?.source==="coordinate"?place.lat.toFixed(5)+", "+place.lon.toFixed(5):place?.name||"\uc704\uce58 \ubbf8\uc9c0\uc815";
@@ -327,6 +334,7 @@ function renderResults(){
       const segment=text("div","","result-segment "+leg.kind+(leg.kind==="bus"?" "+(leg.bus_category||"unclassified"):""));
       const share=minShare+(1-minShare*legCount)*Math.max(leg.duration_seconds,1)/totalLegSeconds;
       segment.style.flexBasis=(share*100)+"%";
+      if(leg.route_color)segment.style.background=leg.route_color;
       segment.title=legLabel(leg)+" "+(leg.route_name||"")+" "+mins(leg.duration_seconds);
       segment.append(text("span",info.icon,"segment-icon"),text("span",mins(leg.duration_seconds),"segment-time"));
       progress.append(segment);
@@ -349,7 +357,9 @@ function renderResults(){
       const fromName=legIndex===0&&leg.from.name==="Origin"?routePlaceLabel(state.routeEndpoints?.origin):leg.from.name;
       const toName=legIndex===route.legs.length-1&&leg.to.name==="Destination"?routePlaceLabel(state.routeEndpoints?.destination):leg.to.name;
       const row=text("div","","result-step "+leg.kind+(leg.kind==="bus"?" "+(leg.bus_category||"unclassified"):""));
-      row.append(text("span",info.icon,"step-icon"));
+      const stepIcon=text("span",info.icon,"step-icon");
+      if(leg.route_color){stepIcon.style.background=leg.route_color;stepIcon.style.color="#fff"}
+      row.append(stepIcon);
       const copy=text("div","","step-copy");
       copy.append(text("strong",legLabel(leg)+(leg.route_name?" "+leg.route_name:"")+" \u00b7 "+mins(leg.duration_seconds)),
                   text("small",fromName+" \u2192 "+toName+(leg.route_long_name?" \u00b7 "+leg.route_long_name:"")));
@@ -460,7 +470,7 @@ function drawRoute(){
     }
   }
   const schematic=selected.legs.some(leg=>leg.geometry_status==="stop_schematic");
-  $("map-hint-detail").textContent=schematic?"점선은 정차점을 잇는 개략선입니다. 실제 도로 선형이 아닙니다.":"선택한 경로를 지도에서 확인하세요.";
+  $("map-hint-detail").textContent="";
   $("message").textContent=schematic?"선택한 경로를 지도에 표시했습니다. 점선은 정차점을 연결한 개략선이며 실제 주행 도로와 다를 수 있습니다.":"선택한 경로를 지도에 표시했습니다.";
 }
 map.on("load",drawRoute);
@@ -492,7 +502,7 @@ async function searchRoutes(){
     void $("results").offsetWidth;
     $("results").classList.add("arriving");
     $("message").textContent=state.routes.length?
-      (mode==="normal"?"일반 운행":"파업 운행")+" 교통망으로 계산한 추천 경로입니다.":
+      "":
       "해당 시각에 이용 가능한 경로가 없습니다.";
   }catch(error){
     if(requestId!==state.requestId)return;
@@ -577,7 +587,6 @@ function renderThree(){
     card.addEventListener("click",()=>selectThree(key));
     box.append(card);
   }
-  box.append(text("p","같은 출발·도착·시각으로 세 교통망을 계산했습니다. 셔틀 시간은 시뮬레이터 도로 소요시간 기준이며, 셔틀 만차·지하철 혼잡은 반영되지 않습니다.","three-note"));
 }
 function selectThree(key){
   const data=state.three;if(!data)return;
@@ -591,7 +600,7 @@ function selectThree(key){
   sortRoutes(false);
   const bestId=data.best[key]?.id;state.selected=Math.max(0,state.routes.findIndex(route=>route.id===bestId));
   renderResults();renderComparison();drawRoute();renderThree();
-  $("message").textContent=threeLabels[key]+" 결과를 지도에 표시했습니다."+(key==="strike_shuttle"?" 굵은 청록 선이 대체 셔틀 구간입니다.":"");
+  $("message").textContent="";
 }
 async function searchThree(){
   if(!state.origin||!state.destination){$("message").textContent="출발지와 목적지를 먼저 지정하세요.";return}

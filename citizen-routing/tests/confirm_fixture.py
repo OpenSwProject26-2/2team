@@ -25,7 +25,7 @@ def write_bundle(root: Path, confirm_id: str = "c1", gu: str = "guro", *,
                  service_date: str = "2026-10-28", closing: list[str] | None = None,
                  closing_step_s: int = 120, status: str = "draft", plan_extra: dict | None = None,
                  strike_ids: list[str] | None = None, current: bool = True,
-                 operator_plan: bool = False) -> Path:
+                 operator_plan: bool = False, shapes: bool = False) -> Path:
     """operator_plan=True면 운영자 대시보드(작업자 A)가 쓰는 파이프라인 형식 plan
     (routes[].stops·vehicles, legs 없음)으로 쓴다. 순환 여부는 M05 시간표로만 알 수 있다."""
     out = root / gu / confirm_id
@@ -89,6 +89,12 @@ def write_bundle(root: Path, confirm_id: str = "c1", gu: str = "guro", *,
                "m07": {"pass": True, "fully_verified": False, "failed_checks": []},
                "code_commit": "0" * 40, "input_sha256": "1" * 64,
                "files": {k: {"path": v, "sha256": sha(out / v)} for k, v in NAMES.items()}}
+    if shapes:  # 노선 도로 모양(선택 파일): A→B→C→A를 정류장 사이 중간점 하나씩 끼워 잇는다
+        pts = [STOPS[s] for s in ("A", "B", "C", "A")]
+        line = [p for a, b in zip(pts, pts[1:]) for p in (a, ((a[0] + b[0]) / 2 + 0.0001, (a[1] + b[1]) / 2))] + [pts[-1]]
+        (out / "shapes.json").write_text(json.dumps({"schema_version": 1, "coords": "lat,lon", "routes": [
+            {"route_id": "r01", "shape": [list(p) for p in line], "straight": False}]}), encoding="utf-8")
+        confirm["files"]["shapes"] = {"path": "shapes.json", "sha256": sha(out / "shapes.json")}
     (out / "confirm.json").write_text(json.dumps(confirm, ensure_ascii=False), encoding="utf-8")
     if current:
         (root / gu / "CURRENT").write_text(confirm_id + "\n", encoding="utf-8")

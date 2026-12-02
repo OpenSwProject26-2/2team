@@ -32,7 +32,7 @@ PYTHONPATH=src python3 web/operator/serve.py --port 8780 [기존 인자들 …] 
 
 | 입력 | 값 | 비고 |
 |---|---|---|
-| 구 | 25개 구 | 이번엔 구로만 실행(`d_runs.ENABLED_GU`), 나머지 "준비 중" |
+| 구 | 25개 구 | 필수 입력 파일(`assemble.items`)이 모두 있는 구는 실행 가능(`d_runs.inputs_ready`), 없으면 "입력 자료 없음" |
 | 파업 범위 | 전면 / 비율 + 시드 | 시드는 파이프라인 고정값 20261121만(`strike.draw_strike` 추첨 0번) |
 | 가용 대수 | 기본 = 지자체안 대수(구로 11) | `muni07/plan.json` 대수 합 |
 | 생성 수요 기간 | 10/26~30 | 파이프라인 `demand_period=exp`만 지원 |

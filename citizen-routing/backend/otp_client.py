@@ -20,7 +20,7 @@ query CitizenPlan($origin: PlanLabeledLocationInput!, $destination: PlanLabeledL
           start { scheduledTime } end { scheduledTime }
           from { name lat lon stop { gtfsId } }
           to { name lat lon stop { gtfsId } }
-          route { gtfsId shortName longName mode }
+          route { gtfsId shortName longName mode color }
           legGeometry { points }
           stopCalls { stopLocation { ... on Stop { lat lon } } }
         }

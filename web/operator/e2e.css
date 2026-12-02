@@ -1,5 +1,5 @@
 /* 운영자 E2E: 지표 띠·새 시뮬레이션·확정 창(e2e.js). 시안 "현재 시뮬레이터 + 지표 띠" 기준. */
-.app:not(.sim-active) #metricStrip,.app:not(.sim-active) #newRunButton{display:none!important}
+.app:not(.sim-active) #metricStrip,.app:not(.sim-active) #newRunButton,.app:not(.sim-active) #citizenButton{display:none!important}
 .chip-run{border-color:#2f3a7a;color:#2f3a7a}
 .metric-strip{--ms-teal:#2b8f7c;--ms-navy:#2f3a7a;display:grid;grid-template-columns:minmax(285px,1fr) repeat(2,minmax(170px,1.22fr)) repeat(2,minmax(150px,.97fr)) minmax(225px,.7fr);gap:14px;align-items:stretch;
   padding:12px 20px;background:#eef1f6;border-bottom:1px solid #e1e6ee;position:relative;min-height:108px}
@@ -28,8 +28,11 @@
 #msConfirm:disabled{background:#c6cbd8;cursor:not-allowed}
 .metric-strip.ms-empty .ms-card b{color:#9aa3b5}
 .metric-strip.ms-running>.ms-card,.metric-strip.ms-running>.ms-side{visibility:hidden}
-.ms-progress{position:absolute;inset:10px 20px 10px 380px;overflow:hidden;background:#fff;border:1px solid #d9dfea;border-radius:12px;padding:10px 16px;display:flex;flex-direction:column;gap:7px;z-index:2}
+.ms-progress{position:absolute;inset:10px 20px 10px 380px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;cursor:grab;touch-action:pan-y;background:#fff;border:1px solid #d9dfea;border-radius:12px;padding:10px 16px;display:flex;flex-direction:column;gap:7px;z-index:2}
 .ms-progress[hidden]{display:none}
+.ms-progress.pg-dragging{cursor:grabbing;user-select:none}
+.ms-progress button{cursor:pointer}
+.ms-progress>*{flex-shrink:0}
 .pg-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#38445a}
 .pg-top button{font-size:11px;border:1px solid #d3dae6;background:#fff;border-radius:7px;padding:4px 9px;margin-left:6px}
 .pg-stages{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
@@ -41,7 +44,7 @@
 .pg-bar{height:8px;border-radius:5px;background:#eef0f4;overflow:hidden}
 .pg-bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#2b8f7c,#2f3a7a);transition:width .5s}
 .pg-foot{display:flex;gap:16px;align-items:flex-start;font-size:12px;color:#4f5b70}
-.pg-foot pre{margin:0;font-size:10.5px;line-height:1.35;color:#6b7890;white-space:pre-wrap;max-height:29px;overflow:hidden;flex:1}
+.pg-foot pre{margin:0;font-size:10.5px;line-height:1.35;color:#6b7890;white-space:pre-wrap;flex:1}
 .app.lab-active.sim-active .map-wrap{height:calc(100vh - 66px - 132px)!important;min-height:430px!important}
 .app.lab-active.sim-active #labSidebar{max-height:calc(100vh - 66px - 132px - 36px)!important}
 .e2e-dialog{border:0;border-radius:14px;padding:20px 22px;width:min(620px,94vw);box-shadow:0 24px 70px #17243c40;color:#172238}
@@ -80,3 +83,12 @@
 .ms-citizen[data-state="failed"], #cfCitizen[data-state="failed"] { color: #b42318; }
 /* 지도·관측 화면 진입점 없앰(11/27): 관측 전용 머리줄 조작(합성 DEMO ↔ A GTFS 관측 자료 전환)과 돌아가기 단추를 숨긴다. 자료 출처는 오른쪽 칩으로 보인다 */
 .app.lab-active.sim-active #dataModeControls,.app #simModeButton{display:none!important}
+
+/* 머리줄: 설정 변경·초기화 단추와 자료 출처(A GTFS) 표시는 쓰지 않아 숨긴다(11/30) */
+#compareToggle,#resetAll,#dataSourceChip{display:none!important}
+
+/* 왼쪽 설정: 운행 조건 접이식 제거 */
+#operationAccordion{display:none!important}
+
+#citizenButton{text-decoration:none;display:inline-flex;align-items:center}
+#citizenButton[hidden]{display:none!important}

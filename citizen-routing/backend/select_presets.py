@@ -231,12 +231,14 @@ def presets_hook(raw: dict, config) -> callable:
     options = raw["presets"]
 
     def hook(active: dict) -> dict:
-        confirm_dir = Path(config.confirm_root) / config.gu / active["confirm_id"]
+        gu = config.gu                     # stations_csv·origins_csv에 {gu}를 쓰면 반영하는 구로 바뀐다
+        confirm_dir = Path(config.confirm_root) / gu / active["confirm_id"]
         outs = [Path(active["dir"]) / "presets.json"]
         if options.get("copy_to"):
             outs.append(Path(options["copy_to"]) / f"presets_{active['confirm_id']}.json")
-        return run(active, Path(config.normal_dir), options["normal_url"], Path(options["stations_csv"]),
-                   Path(options["origins_csv"]) if options.get("origins_csv") else None,
+        origins = Path(options["origins_csv"].replace("{gu}", gu)) if options.get("origins_csv") else None
+        return run(active, Path(config.normal_dir), options["normal_url"], Path(options["stations_csv"].replace("{gu}", gu)),
+                   origins if origins and origins.is_file() else None,
                    confirm_dir / "timetable.json", outs, options.get("departure_time", "08:00"))
 
     return hook

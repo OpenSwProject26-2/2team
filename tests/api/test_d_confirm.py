@@ -150,3 +150,36 @@ def test_real_shuttle_export_precheck_on_factorial(tmp_path):
     assert pv["ok"], pv["checks"]
     assert any("shuttle_export" in c["name"] and c["ok"] for c in pv["checks"])
     assert not list((tmp_path / "confirm").rglob("*.txt"))                      # GTFS는 임시 폴더에서 지움
+
+
+def _add_export(tmp_path, stops, shape):
+    out = tmp_path / "pareto" / "guro"
+    doc = json.loads((out / "pareto.json").read_text(encoding="utf-8"))
+    doc["plans"][0]["export_path"] = "export/feeder_lg0_fill0__floor_none.json"
+    _w(out / "pareto.json", doc)
+    _w(out / "export/feeder_lg0_fill0__floor_none.json", {"plan_id": "x", "routes": [
+        {"route_id": "r01", "stops": [{"seq": i + 1, "stop_id": s, "kind": "stop"} for i, s in enumerate(stops)],
+         "shape": shape, "shape_straight": "0"}]})
+
+
+def test_confirm_bundles_road_shapes_from_export(store, tmp_path):
+    cs, _ = store
+    _add_export(tmp_path, ["S1", "S2"], [[37.49, 126.88], [37.495, 126.885], [37.50, 126.89], [37.49, 126.88]])
+    pv = cs.preview("guro", None, "feeder_lg0_fill0__floor_none")
+    assert pv["ok"] and any("도로 모양" in c["name"] and c["detail"].startswith("1/1") for c in pv["checks"])
+    r = cs.confirm("guro", None, "feeder_lg0_fill0__floor_none")
+    d = Path(r["path"])
+    doc = json.loads((d / "confirm.json").read_text(encoding="utf-8"))
+    assert doc["files"]["shapes"]["path"] == "shapes.json"
+    assert hashlib.sha256((d / "shapes.json").read_bytes()).hexdigest() == doc["files"]["shapes"]["sha256"]
+    sh = json.loads((d / "shapes.json").read_text(encoding="utf-8"))
+    assert sh["coords"] == "lat,lon" and sh["routes"][0]["route_id"] == "r01" and len(sh["routes"][0]["shape"]) == 4
+
+
+def test_export_with_other_stop_order_is_not_bundled(store, tmp_path):
+    cs, _ = store
+    _add_export(tmp_path, ["S2", "S1"], [[37.50, 126.89], [37.49, 126.88]])
+    r = cs.confirm("guro", None, "feeder_lg0_fill0__floor_none")
+    d = Path(r["path"])
+    assert not (d / "shapes.json").exists()
+    assert "shapes" not in json.loads((d / "confirm.json").read_text(encoding="utf-8"))["files"]

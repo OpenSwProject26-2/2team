@@ -18,6 +18,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -36,6 +37,7 @@ from .shuttle_export import export_checked
 ROOT = Path(__file__).resolve().parents[1]
 KST = timezone(timedelta(hours=9))
 FILES = ("scenario", "plan", "timetable", "m07_report", "stops")
+OPTIONAL_FILES = ("shapes",)   # 노선별 도로 모양(있으면 셔틀 GTFS shapes.txt)
 MAX_CLOSING_S = 300
 SLOW_BUILD_S = 300
 OTP_IMAGE = "docker.io/opentripplanner/opentripplanner:2.10.0"
@@ -103,7 +105,7 @@ def load_confirm(confirm_root: Path, gu: str, confirm_id: str | None = None) -> 
         raise ConfirmError("CONFIRM_INVALID", "confirm.json에 files가 없습니다.")
     paths, mismatched = {}, []
     base = directory.resolve()
-    for name in FILES:
+    for name in FILES + tuple(n for n in OPTIONAL_FILES if n in files):
         if name not in files:
             raise ConfirmError("CONFIRM_INVALID", f"confirm.json files에 {name}이 없습니다.")
         rel, expected = _file_entry(name, files[name])
@@ -137,8 +139,9 @@ def plan_key(confirm: dict) -> str:
 
 
 def bundle_hashes(confirm: dict) -> dict[str, str]:
-    """확정 묶음 다섯 파일의 sha256(confirm.json files). 그래프 셔틀 입력과 대조한다."""
-    return {name: _file_entry(name, confirm["files"][name])[1].lower() for name in FILES}
+    """확정 묶음 파일(다섯 + 있으면 shapes)의 sha256(confirm.json files). 그래프 셔틀 입력과 대조한다."""
+    names = FILES + tuple(n for n in OPTIONAL_FILES if n in confirm["files"])
+    return {name: _file_entry(name, confirm["files"][name])[1].lower() for name in names}
 
 
 def check_loops(bundle: dict, max_closing_s: int = MAX_CLOSING_S) -> dict:
@@ -336,6 +339,9 @@ class ApplyConfig:
     health_timeout_s: int = 600
     host: str = "127.0.0.1"
     presets: Callable[[dict], dict] | None = field(default=None, repr=False)
+    scope: str = "gu"                          # "seoul": 25개 구 파업 노선 + 확정 있는 모든 구 셔틀을 한 그래프에
+    gus: tuple[str, ...] = ()                  # scope=seoul일 때 대상 구(비우면 25개 구)
+    strike_templates: str | None = None        # 구별 시나리오 틀 경로(glob, {gu} 자리표시)
 
     @classmethod
     def from_file(cls, path: Path) -> "ApplyConfig":
@@ -343,7 +349,8 @@ class ApplyConfig:
         values = {k: Path(raw[k]) for k in ("confirm_root", "a_gtfs", "osm", "normal_dir", "runtime")}
         return cls(gu=raw.get("gu", "guro"), ports=tuple(raw.get("ports", (8811, 8812))),
                    keep=int(raw.get("keep", 2)), health_timeout_s=int(raw.get("health_timeout_s", 600)),
-                   **values)
+                   scope=raw.get("scope", "gu"), gus=tuple(raw.get("gus") or ()),
+                   strike_templates=raw.get("strike_templates"), **values)
 
 
 def apply_dir(runtime: Path) -> Path:
@@ -455,6 +462,8 @@ class Applier:
 
     def _run(self, confirm_id: str | None, prebuilt_only: bool) -> dict:
         cfg = self.config
+        if cfg.scope == "seoul":
+            return self._run_seoul(confirm_id, prebuilt_only)
         graphs = self.runtime / "strike-graphs"
         with self._step("verify") as entry:
             bundle = load_confirm(cfg.confirm_root, cfg.gu, confirm_id)
@@ -474,7 +483,7 @@ class Applier:
                 p = bundle["paths"]
                 meta = export_checked(p["scenario"], p["plan"], p["timetable"], p["m07_report"],
                                       p["stops"], export_dir, demo=False, service_date=service_date,
-                                      confirm=confirm)
+                                      confirm=confirm, shapes_path=p.get("shapes"))
                 meta["service_date_rule"] = rule
                 label_shuttle_routes(export_dir, p["timetable"])
                 write_json(export_dir / "shuttle-meta.json", meta)
@@ -525,7 +534,7 @@ class Applier:
                     os.replace(staging, build_dir)
                     self.status["slow"] = seconds > SLOW_BUILD_S
                     entry["message"] = f"빌드 {seconds:.0f}초"
-                info = {"build_id": build_dir.name, "version": manifest["version"],
+                info = {"build_id": build_dir.name, "version": manifest["version"], "gu": confirm.get("gu"),
                         "confirm_id": confirm["confirm_id"], "plan_id": confirm["plan_id"],
                         "revision": confirm["revision"], "plan_sha256": confirm.get("plan_sha256"),
                         "plan_key": plan_key(confirm), "bundle_sha256": bundle_hashes(confirm),
@@ -538,6 +547,10 @@ class Applier:
                 write_json(old, info)
         finally:
             shutil.rmtree(staging, ignore_errors=True)
+        return self._finish(build_dir, info, manifest)
+
+    def _finish(self, build_dir: Path, info: dict, manifest: dict) -> dict:
+        cfg = self.config
         with self._step("swap") as entry:
             active = self._swap(build_dir, info)
             entry["message"] = f"파업 OTP {active['url']} ({active['slot']})"
@@ -556,6 +569,139 @@ class Applier:
         self._save()
         return {"graph_version": manifest["version"], "build_id": build_dir.name, "active": active}
 
+    def _run_seoul(self, confirm_id: str | None, prebuilt_only: bool) -> dict:
+        """서울 전체: 25개 구 파업 노선 합 + 확정(CURRENT)이 있는 모든 구의 셔틀을 한 그래프로."""
+        from .apply_seoul import ALL_GUS, PLAN_ID, REVISION, merge_exports, template_strike_ids
+        cfg = self.config
+        gus = cfg.gus or ALL_GUS
+        graphs = self.runtime / "strike-graphs"
+        with self._step("verify") as entry:
+            bundles, skipped = {}, {}
+            for gu in gus:
+                want = confirm_id if gu == cfg.gu else None
+                if not want and not (Path(cfg.confirm_root) / gu / "CURRENT").is_file():
+                    continue
+                try:
+                    bundle = load_confirm(cfg.confirm_root, gu, want)
+                    check_loops(bundle)
+                    bundles[gu] = bundle
+                except (ConfirmError, FeedError, OSError, ValueError) as error:
+                    if gu == cfg.gu and confirm_id:
+                        raise                      # 요청한 확정이 잘못되면 반영하지 않는다
+                    skipped[gu] = str(error)
+            requested = bundles.get(cfg.gu)
+            confirm = requested["confirm"] if requested else None
+            entry["message"] = f"셔틀 확정 {len(bundles)}개 구" + (f", 건너뜀 {len(skipped)}개 구" if skipped else "")
+            self.status["seoul"] = {"confirmed_gus": sorted(bundles), "skipped": skipped}
+            if confirm:
+                self.status.update(confirm_id=confirm["confirm_id"], plan_id=confirm["plan_id"],
+                                   revision=confirm["revision"], plan_sha256=confirm.get("plan_sha256"),
+                                   plan_key=plan_key(confirm), algo_name=confirm.get("algo_name"))
+        staging = graphs / f"_staging-{os.getpid()}-{int(time.time() * 1000)}"
+        staging.mkdir(parents=True, exist_ok=True)
+        try:
+            with self._step("export") as entry:
+                a_feed = read_feed(cfg.a_gtfs)
+                a_dates = feed_service_dates(a_feed)
+                parts, confirms, scenarios, service = {}, {}, {}, None
+                for gu, bundle in bundles.items():
+                    p = bundle["paths"]
+                    scenario = json.loads(p["scenario"].read_text(encoding="utf-8-sig"))
+                    service_date, rule = map_service_date(scenario["service_date"], a_dates)
+                    out = staging / "exports" / gu
+                    meta = export_checked(p["scenario"], p["plan"], p["timetable"], p["m07_report"], p["stops"],
+                                          out, demo=False, service_date=service_date, confirm=bundle["confirm"],
+                                          shapes_path=p.get("shapes"))
+                    label_shuttle_routes(out, p["timetable"])
+                    c = bundle["confirm"]
+                    parts[gu], scenarios[gu] = out, scenario
+                    confirms[gu] = {"confirm_id": c["confirm_id"], "plan_id": c["plan_id"], "revision": c["revision"],
+                                    "plan_sha256": c.get("plan_sha256"), "plan_key": plan_key(c),
+                                    "algo_name": c.get("algo_name"), "confirmed_at": c.get("confirmed_at"),
+                                    "m07": c.get("m07"), "routes": meta["stats"]["routes"],
+                                    "service_date": {"simulated": scenario["service_date"], "gtfs": service_date, "rule": rule}}
+                    if service is None or gu == cfg.gu:
+                        service = {"simulated": scenario["service_date"], "gtfs": service_date, "rule": rule}
+                export_dir, meta_path = None, None
+                if parts:
+                    export_dir = staging / "shuttle-export"
+                    merged = merge_exports(parts, export_dir)
+                    meta_path = export_dir / "shuttle-meta.json"
+                    write_json(meta_path, {
+                        "plan_id": PLAN_ID, "revision": REVISION, "network_snapshot_id": "seoul",
+                        "service_date": service["gtfs"], "source_kind": "C_TEAM_CANDIDATE",
+                        "status": "operator_confirmed_not_approved",
+                        "m07": {"pass": all((c["m07"] or {}).get("pass") for c in confirms.values()),
+                                "fully_verified": all((c["m07"] or {}).get("fully_verified") for c in confirms.values())},
+                        "confirm": ({k: confirm.get(k) for k in ("confirm_id", "confirmed_at", "gu", "plan_sha256",
+                                                                   "algo_name", "run_id")} if confirm else None),
+                        "confirms": confirms, "stats": merged})
+                    entry["message"] = f"셔틀 {len(parts)}개 구 · {merged['routes']}개 노선 · {merged['trips']}편"
+                else:
+                    entry["message"] = "확정된 구 없음 — 셔틀 없이 서울 전체 파업 노선만"
+                self.status["service_date"] = service
+            with self._step("route_map") as entry:
+                strike = set()
+                for gu in gus:
+                    strike |= template_strike_ids(cfg.strike_templates, gu)
+                for scenario in scenarios.values():
+                    strike |= set(scenario.get("strike_route_ids") or [])
+                table = strike_route_map(sorted(strike), rows(a_feed, "routes.txt")[1])
+                write_route_map(apply_dir(self.runtime) / "route_map_seoul.csv", table)
+                if not table["matched"]:
+                    raise ConfirmError("STRIKE_ROUTES_UNMATCHED", "A GTFS와 정확히 맞는 파업 노선이 없습니다(strike_templates 확인).")
+                entry["message"] = f"서울 파업 노선 정확 일치 {len(table['matched'])}개, 미일치 {len(table['unmatched'])}개"
+                self.status["route_map"] = {"matched": len(table["matched"]), "unmatched": table["unmatched"]}
+            with self._step("prepare") as entry:
+                normal = json.loads((Path(cfg.normal_dir) / "manifest.json").read_text(encoding="utf-8"))
+                osm_local = staging / "streets.osm.pbf"
+                try:
+                    os.link(cfg.osm, osm_local)
+                except OSError:
+                    shutil.copyfile(cfg.osm, osm_local)
+                manifest = prepare_strike(Path(cfg.a_gtfs), osm_local, table["matched"], staging, normal["version"],
+                                          export_dir, meta_path, "seoul:" + ",".join(sorted(bundles)) if bundles else "seoul")
+                entry["message"] = (f"파업 입력 {manifest['version']}: A 노선 {manifest['existing_stats']['routes']}개 + "
+                                    f"셔틀 {len(manifest['shuttle_route_ids'])}개")
+            # 셔틀 GTFS가 같아도 확정(구별 plan_sha256·요청 확정)이 다르면 다른 그래프로 둔다
+            tag = hashlib.sha256(json.dumps([sorted((g, c["plan_sha256"]) for g, c in confirms.items()),
+                                             confirm["confirm_id"] if confirm else None]).encode()).hexdigest()[:8]
+            build_dir = graphs / f"g-{manifest['version']}-seoul{tag}"
+            with self._step("build") as entry:
+                if graph_ready(build_dir):
+                    self.status["cache_hit"] = True
+                    entry["message"] = "같은 입력의 그래프를 다시 씀(빌드 생략)"
+                    shutil.rmtree(staging, ignore_errors=True)
+                elif prebuilt_only:
+                    raise ConfirmError("PREBUILT_MISSING", "미리 빌드한 같은 입력의 그래프가 없습니다.")
+                else:
+                    shutil.rmtree(build_dir, ignore_errors=True)
+                    started = time.monotonic()
+                    self.runner.build(staging, staging / "build.log")
+                    seconds = time.monotonic() - started
+                    if not (staging / "graph.obj").is_file():
+                        raise RuntimeError("OTP graph.obj가 만들어지지 않았습니다.")
+                    (staging / "graph-version.txt").write_text(manifest["version"], encoding="utf-8")
+                    os.replace(staging, build_dir)
+                    self.status["slow"] = seconds > SLOW_BUILD_S
+                    entry["message"] = f"빌드 {seconds:.0f}초"
+                info = {"build_id": build_dir.name, "version": manifest["version"], "scope": "seoul",
+                        "gu": cfg.gu if confirm else None, "confirm_id": confirm["confirm_id"] if confirm else None,
+                        "plan_id": PLAN_ID if bundles else None, "revision": REVISION if bundles else None,
+                        "plan_sha256": confirm.get("plan_sha256") if confirm else None,
+                        "plan_key": plan_key(confirm) if confirm else "seoul",
+                        "algo_name": confirm.get("algo_name") if confirm else None,
+                        "confirmed_at": confirm.get("confirmed_at") if confirm else None,
+                        "m07": confirm.get("m07") if confirm else None, "service_date": service,
+                        "confirms": confirms, "strike_route_count": len(table["matched"]), "last_used_at": now()}
+                old = build_dir / "build-info.json"
+                info["built_at"] = (json.loads(old.read_text(encoding="utf-8")).get("built_at", now())
+                                    if old.is_file() else now())
+                write_json(old, info)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+        return self._finish(build_dir, info, manifest)
+
     def _swap(self, build_dir: Path, info: dict) -> dict:
         if not graph_ready(build_dir):
             raise ConfirmError("GRAPH_NOT_BUILT", "그래프 버전 표시가 manifest와 다릅니다.")
@@ -567,6 +713,11 @@ class Applier:
             raise ConfirmError("GRAPH_VERSION_MISMATCH", "그래프의 셔틀 버전이 확정 plan_id@revision과 다릅니다.")
         # plan_id@revision은 안끼리 같을 수 있다. 그래프 셔틀 입력 해시가 이 확정 묶음 파일과 같아야 한다
         # (bundle_sha256이 없는 예전 build-info는 위 검사만).
+        if info.get("confirms") is not None:      # 서울 전체: 그래프에 든 구별 확정이 build-info와 같아야 한다
+            got = {g: (c or {}).get("plan_sha256") for g, c in (source.get("confirms") or {}).items()}
+            want = {g: (c or {}).get("plan_sha256") for g, c in info["confirms"].items()}
+            if got != want:
+                raise ConfirmError("GRAPH_VERSION_MISMATCH", "그래프의 구별 셔틀 확정이 기록과 다릅니다. 이전 그래프를 유지합니다.")
         expected_files = info.get("bundle_sha256")
         if expected_files:
             got_files = source.get("input_sha256") or {}
@@ -586,9 +737,9 @@ class Applier:
                 self.runner.stop(handle)
                 raise ConfirmError("OTP_START_TIMEOUT", "새 파업 OTP가 제시간에 응답하지 않았습니다. 이전 그래프를 유지합니다.")
             time.sleep(2)
-        active = {**{k: info.get(k) for k in ("build_id", "version", "confirm_id", "plan_id", "revision",
+        active = {**{k: info.get(k) for k in ("build_id", "version", "gu", "confirm_id", "plan_id", "revision",
                                               "plan_sha256", "plan_key", "algo_name", "confirmed_at", "m07",
-                                              "service_date")},
+                                              "service_date", "scope", "confirms", "strike_route_count")},
                   "dir": str(build_dir), "url": url, "port": port, "slot": slot, "handle": handle,
                   "graph_version": manifest["version"], "shuttle_version": expected,
                   "activated_at": now()}
@@ -627,10 +778,18 @@ class Applier:
                 shutil.rmtree(stale, ignore_errors=True)
 
 
+GU_RE = re.compile(r"^[a-z_]{2,20}$")
+
+
 def spawn(config_path: Path, runtime: Path, confirm_id: str | None = None,
-          prebuilt_only: bool = False, switch: str | None = None) -> int:
-    """서버에서 반영 작업을 별도 프로세스로 띄운다(서버를 다시 켜도 상태 파일이 남는다)."""
+          prebuilt_only: bool = False, switch: str | None = None, gu: str | None = None) -> int:
+    """서버에서 반영 작업을 별도 프로세스로 띄운다(서버를 다시 켜도 상태 파일이 남는다).
+    gu를 주면 설정의 gu 대신 그 구의 확정 묶음(<confirm_root>/<gu>/)을 반영한다."""
     command = [sys.executable, "-B", "-m", "backend.apply_confirm", "--config", str(config_path)]
+    if gu:
+        if not GU_RE.match(gu):
+            raise ValueError("gu가 잘못되었습니다.")
+        command += ["--gu", gu]
     if confirm_id:
         command += ["--confirm-id", confirm_id]
     if prebuilt_only:
@@ -660,8 +819,13 @@ def main() -> None:
     parser.add_argument("--confirm-id")
     parser.add_argument("--prebuilt-only", action="store_true")
     parser.add_argument("--switch", help="보관된 build_id로 파업 OTP만 바꾼다")
+    parser.add_argument("--gu", help="반영할 구(기본: 설정의 gu)")
     args = parser.parse_args()
     config = ApplyConfig.from_file(args.config)
+    if args.gu:
+        if not GU_RE.match(args.gu):
+            parser.error("--gu가 잘못되었습니다.")
+        config.gu = args.gu
     raw = json.loads(args.config.read_text(encoding="utf-8"))
     runner = DockerRunner(prefix=raw.get("container_prefix", "citizen-e2e"),
                           build_heap=raw.get("build_heap", "6g"), serve_heap=raw.get("serve_heap", "4g"))
